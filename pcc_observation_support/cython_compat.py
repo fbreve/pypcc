@@ -1,10 +1,10 @@
-"""Fail-closed admission for the unpublished, installed RC1 observer wheel.
+"""Fail-closed admission for the unpublished, installed 1.5.0 wheel pair.
 
-This permits ONLY the paired 1.5.0rc1 distributions validated from a single
-frozen candidate tree; it does not authorize stable release or publication.
-The historical research and staging wheels are rejected. Matching installed
-metadata and RECORD path are not cryptographic provenance/ABI attestation.
-A separately reviewed, exact 1.5.0 pair is required for the final release.
+Only exactly matching 1.5.0 core and optional observer distributions may run.
+This source tree is NOT a release; 1.5.0rc1 and historical staging wheels are
+rejected. Installed metadata and RECORD ownership do not prove cryptographic
+provenance, runtime ABI compatibility or trusted publication. Release still
+requires separate maintainer authorization and artifact validation.
 """
 from importlib import metadata
 from importlib.machinery import EXTENSION_SUFFIXES
@@ -12,7 +12,7 @@ from pathlib import Path
 
 CORE_DISTRIBUTION = "pcc_step"
 WHEEL_DISTRIBUTION = "pypcc-live-cython"
-SUPPORTED_PROTOTYPE_PAIR = ("1.5.0rc1", "1.5.0rc1")
+SUPPORTED_PROTOTYPE_PAIR = ("1.5.0", "1.5.0")
 
 
 def require_compatible_cython_wheel(native_module):
@@ -24,7 +24,7 @@ def require_compatible_cython_wheel(native_module):
     except metadata.PackageNotFoundError as error:
         raise RuntimeError(
             "Cython observation requires the separately installed, "
-            "audited, unpublished RC1 optional wheel"
+            "audited, separately installed optional wheel"
         ) from error
 
     if (core_version, observer_version) != SUPPORTED_PROTOTYPE_PAIR:
