@@ -32,6 +32,7 @@ setup(
     description="Optional Cython PCC propagation observer (UNPUBLISHED RELEASE CANDIDATE)",
     python_requires=">=3.10",
     license="MIT",
+    license_files=["LICENSE"],
     packages=[],
     py_modules=[],
     install_requires=["numpy>=2,<3"],
