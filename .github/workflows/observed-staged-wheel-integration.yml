@@ -1,11 +1,16 @@
-name: Preview staged observer wheel with installed public API (no publish)
+name: Validate integrated 1.5.0rc1 observer wheels (NO PUBLISH)
 on:
   pull_request:
     paths:
+      - 'VERSION'
+      - 'setup.py'
+      - 'tools/build_live_cython.py'
+      - 'tools/release_cython/**'
       - 'pcc_observation.py'
       - 'pcc_observation_support/cython_compat.py'
       - 'tests/test_public_observation.py'
       - 'release_tools/unified_wheel_audit.py'
+      - 'release_tools/verify_v150rc1_metadata.py'
       - 'docs/optional-observation-api.md'
       - '.github/workflows/observed-staged-wheel-integration.yml'
   workflow_dispatch:
@@ -26,17 +31,13 @@ jobs:
           - python-version: '3.12'
             abi: cp312
     steps:
-      - name: Checkout candidate installed API
+      - name: Checkout ONE consolidated candidate source tree
         uses: actions/checkout@v4
         with:
           path: candidate
-      - name: Checkout EXACT reviewed wheel staging implementation #305
-        uses: actions/checkout@v4
-        with:
-          repository: fbreve/pypcc
-          ref: 4886e9abff9ea5fa4f9c9c50662543e176dea5a2
-          path: stage-source
           persist-credentials: false
+      - name: Verify RC1 metadata and exact reviewed native source
+        run: python candidate/release_tools/verify_v150rc1_metadata.py
       - name: Set up Python 3.12 BUILD host (cibuildwheel 4 requires >=3.11)
         uses: actions/setup-python@v5
         with:
@@ -44,7 +45,7 @@ jobs:
       - name: Install staging build tools
         run: python -m pip install "setuptools>=70" wheel "Cython>=3.2,<4" "numpy>=2,<3" "cibuildwheel==4.3.3"
       - name: Prepare source from exact audited Git blob
-        run: python stage-source/tools/release_cython/prepare.py
+        run: python candidate/tools/release_cython/prepare.py
       - name: Build one ABI-specific wheel via audited staging builder
         env:
           CIBW_BUILD: "${{ matrix.abi }}-*"
@@ -57,7 +58,7 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - name: Strictly audit the actual built wheel, metadata and SHA-256
         run: |
-          python -c "import glob, subprocess, sys; wheels=glob.glob('wheelhouse/*.whl'); assert len(wheels)==1,wheels; subprocess.run([sys.executable,'candidate/release_tools/unified_wheel_audit.py','--wheel',wheels[0],'--source','stage-source/pcc_step.pyx','--core-version-file','candidate/VERSION','--output','unified-audit'],check=True)"
+          python -c "import glob, subprocess, sys; wheels=glob.glob('wheelhouse/*.whl'); assert len(wheels)==1,wheels; subprocess.run([sys.executable,'candidate/release_tools/unified_wheel_audit.py','--wheel',wheels[0],'--source','candidate/pcc_step.pyx','--core-version-file','candidate/VERSION','--output','unified-audit','--source-commit',subprocess.check_output(['git','-C','candidate','rev-parse','HEAD'],text=True).strip()],check=True)"
       - name: Install candidate core and exact locally built optional wheel
         run: |
           python -m pip install "./candidate[numba]"
@@ -70,11 +71,11 @@ jobs:
         run: python -m unittest discover -s tests -p test_public_observation.py -v
       - name: Verify distribution isolation and accepted version
         run: |
-          python -c "from importlib import metadata; from pcc_observation_support.cython_compat import require_compatible_cython_wheel; import pcc_step, pcc_step_live_research; assert metadata.version('pcc_step')=='1.4.0'; assert metadata.version('pypcc-live-cython')=='1.4.0.dev1'; assert pcc_step.__file__!=pcc_step_live_research.__file__; assert require_compatible_cython_wheel(pcc_step_live_research)==('1.4.0','1.4.0.dev1'); print('STAGED_WHEEL_PUBLIC_API_PASS')"
+          python -c "from importlib import metadata; from pcc_observation_support.cython_compat import require_compatible_cython_wheel; import pcc_step, pcc_step_live_research; assert metadata.version('pcc_step')=='1.5.0rc1'; assert metadata.version('pypcc-live-cython')=='1.5.0rc1'; assert pcc_step.__file__!=pcc_step_live_research.__file__; assert require_compatible_cython_wheel(pcc_step_live_research)==('1.5.0rc1','1.5.0rc1'); print('RC1_WHEEL_PUBLIC_API_PASS')"
       - name: Upload ONLY manifest and checksums, never wheel binary
         uses: actions/upload-artifact@v4
         with:
-          name: staged-observer-installed-${{ runner.os }}-${{ matrix.abi }}
+          name: rc1-observer-installed-${{ runner.os }}-${{ matrix.abi }}
           path: unified-audit/
           if-no-files-found: error
           retention-days: 7
