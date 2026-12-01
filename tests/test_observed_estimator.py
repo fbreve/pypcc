@@ -151,6 +151,7 @@ class ObservedEstimatorTests(unittest.TestCase):
         self.assertIsNone(trace.info)
         self.assertEqual(trace.observations, ())
         self.assertEqual(trace.bytes_copied, 0)
+        self.assertEqual(trace.retained_bytes, 0)
         self.assertIsNone(observed.part)
         self.assertNotIn("_get_backend_fn", observed.estimator.__dict__)
 
@@ -203,6 +204,50 @@ class ObservedEstimatorTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             fit_predict_observed(model, labels)
         self.assertIn("_get_backend_fn", model.__dict__)
+
+    def test_high_level_snapshots_are_bytes_backed_and_independent(self):
+        for backend in ("numpy", "numba", "cython"):
+            if backend == "numba" and importlib.util.find_spec("numba") is None:
+                continue
+            if backend == "cython" and (
+                importlib.util.find_spec("pcc_step_live_research") is None
+            ):
+                continue
+            with self.subTest(backend=backend):
+                _, observed, labels = model_pair(backend)
+                report = observed.fit_predict_observed(
+                    labels, max_iter=31, early_stop=False, seed=71,
+                    milestones=(0, 1, 10, 31),
+                )
+                calculated = sum(
+                    array.nbytes for snap in report.observations
+                    for array in snap.arrays.values()
+                )
+                self.assertEqual(report.retained_bytes, calculated)
+                self.assertLessEqual(calculated, 64 * 1024 * 1024)
+                for snap in report.observations:
+                    for array in snap.arrays.values():
+                        self.assertFalse(array.flags.writeable)
+                        self.assertFalse(array.flags.owndata)
+                        with self.assertRaises(ValueError):
+                            array.setflags(write=True)
+                        base = array.base
+                        while isinstance(base, np.ndarray):
+                            self.assertFalse(base.flags.writeable)
+                            with self.assertRaises(ValueError):
+                                base.setflags(write=True)
+                            base = base.base
+                        self.assertIsInstance(base, bytes)
+                before = tuple(
+                    snap.arrays["dominance"].tobytes()
+                    for snap in report.observations
+                )
+                observed.fit_predict(labels, max_iter=31, seed=72,
+                                     early_stop=False)
+                self.assertEqual(before, tuple(
+                    snap.arrays["dominance"].tobytes()
+                    for snap in report.observations
+                ))
 
     def test_original_fit_predict_is_unmodified_after_observed_fit(self):
         base, observed, labels = model_pair("numpy")

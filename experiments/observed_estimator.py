@@ -11,7 +11,7 @@ from types import MappingProxyType
 import numpy as np
 
 from pcc import ParticleCompetitionAndCooperation
-from experiments.live_milestones import observe_sequential, _validate_request
+from experiments.live_milestones import Snapshot, observe_sequential, _validate_request
 
 
 @dataclass(frozen=True)
@@ -23,6 +23,40 @@ class ObservedFit:
     bytes_copied: int
     observed_iterations: tuple
     backend_details: object
+    retained_bytes: int = 0  # final immutable snapshot payload
+
+
+def _immutable_snapshots(snapshots, max_bytes):
+    """Freeze snapshot values into immutable bytes-backed NumPy arrays.
+
+    Source observers intentionally expose read-only ndarray views/copies that
+    can still be reopened for writing via setflags or their .base chains.
+    High-level snapshots therefore receive a second independent copy with a
+    bytes backing that cannot be made writeable through ordinary NumPy APIs.
+    The native copies and frozen copies temporarily coexist: the memory peak
+    may approach 2*max_bytes plus estimator inputs and allocator overhead.
+    """
+    frozen = []
+    retained = 0
+    for snap in snapshots:
+        arrays = {}
+        for name, source in snap.arrays.items():
+            if not isinstance(source, np.ndarray) or source.dtype.hasobject:
+                raise TypeError("unsupported snapshot array type")
+            retained += source.nbytes
+            if retained > max_bytes:
+                raise RuntimeError("immutable snapshot payload exceeds max_bytes")
+            array = np.frombuffer(
+                source.tobytes(order="C"), dtype=source.dtype,
+            ).reshape(source.shape)
+            if array.flags.writeable or np.shares_memory(array, source):
+                raise RuntimeError("immutable snapshot backing invariant failed")
+            arrays[name] = array
+        frozen.append(Snapshot(
+            snap.iteration, MappingProxyType(arrays),
+            snap.rng_state_uint32,
+        ))
+    return tuple(frozen), retained
 
 
 def _requested_backend(model):
@@ -94,7 +128,7 @@ def fit_predict_observed(
 
     This function is a research-only companion to the production estimator.
     It leaves the original fit_predict method and global backends untouched.
-    Snapshot arrays are read-only, but not tamper-proof against .base access.
+    High-level snapshot arrays are backed by immutable bytes.
     """
     backend = _requested_backend(model)
     schedule = _validate_request(
@@ -149,10 +183,11 @@ def fit_predict_observed(
     if len(reports) != 1:
         raise RuntimeError("normal PCC fit did not invoke one observer")
     report = reports[0]
+    immutable, retained = _immutable_snapshots(report.milestones, max_bytes)
     return ObservedFit(
-        predictions, report.info, report.milestones, backend,
+        predictions, report.info, immutable, backend,
         report.bytes_copied, report.observed_iterations,
-        report.backend_details,
+        report.backend_details, retained,
     )
 
 
