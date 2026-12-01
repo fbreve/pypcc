@@ -5,6 +5,7 @@ No P1/P2-08 datasets, no OCI and no real research campaign.
 import importlib.util
 import unittest
 import warnings
+from unittest.mock import patch
 import numpy as np
 from pcc import ParticleCompetitionAndCooperation
 from experiments.observed_estimator import (
@@ -248,6 +249,27 @@ class ObservedEstimatorTests(unittest.TestCase):
                     snap.arrays["dominance"].tobytes()
                     for snap in report.observations
                 ))
+
+    def test_failure_after_fit_restores_previously_fitted_estimator(self):
+        _, observed, labels = model_pair("numpy")
+        observed.fit_predict(labels, max_iter=31, seed=70,
+                             early_stop=False)
+        original_state = observed.estimator.__dict__.copy()
+        with patch(
+            "experiments.observed_estimator._immutable_snapshots",
+            side_effect=MemoryError("synthetic immutable copy failure"),
+        ):
+            with self.assertRaisesRegex(MemoryError, "synthetic"):
+                observed.fit_predict_observed(
+                    labels, max_iter=31, early_stop=False, seed=71,
+                    milestones=(0, 1, 10, 31),
+                )
+        self.assertEqual(
+            set(original_state), set(observed.estimator.__dict__),
+        )
+        for key, value in original_state.items():
+            self.assertIs(value, observed.estimator.__dict__[key])
+        self.assertNotIn("_get_backend_fn", observed.estimator.__dict__)
 
     def test_original_fit_predict_is_unmodified_after_observed_fit(self):
         base, observed, labels = model_pair("numpy")

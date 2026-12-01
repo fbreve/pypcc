@@ -171,19 +171,28 @@ def fit_predict_observed(
         reports.append(result)
         return None
 
-    # fit_predict performs all normal model initialization, validation and
-    # postprocessing. Restrict interception to this instance and restore even
-    # when the fit/observer raises (production handles its own state rollback).
+    # The normal fit has its own rollback on propagation errors. Snapshot
+    # hardening happens *after* the fit returns successfully, so preserve the
+    # prior fitted object state against any subsequent conversion exception.
+    previous_state = model.__dict__.copy()
     model.__dict__["_get_backend_fn"] = lambda: observed_dispatch
     try:
         predictions = model.fit_predict(labels, **params)
     finally:
         del model.__dict__["_get_backend_fn"]
 
-    if len(reports) != 1:
-        raise RuntimeError("normal PCC fit did not invoke one observer")
-    report = reports[0]
-    immutable, retained = _immutable_snapshots(report.milestones, max_bytes)
+    try:
+        if len(reports) != 1:
+            raise RuntimeError("normal PCC fit did not invoke one observer")
+        report = reports[0]
+        immutable, retained = _immutable_snapshots(
+            report.milestones, max_bytes,
+        )
+    except Exception:
+        model.__dict__.clear()
+        model.__dict__.update(previous_state)
+        raise
+
     return ObservedFit(
         predictions, report.info, immutable, backend,
         report.bytes_copied, report.observed_iterations,
