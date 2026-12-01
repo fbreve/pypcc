@@ -1,0 +1,49 @@
+name: Research unified live milestones (synthetic)
+on:
+  pull_request:
+    paths:
+      - 'experiments/live_milestones.py'
+      - 'experiments/live_numpy_milestones.py'
+      - 'experiments/live_numba_milestones.py'
+      - 'experiments/live_cython_milestones.py'
+      - 'experiments/build_live_cython.py'
+      - 'tests/test_unified_live_milestones.py'
+      - 'tests/test_unified_live_integration.py'
+      - 'tests/test_live_numpy_milestones.py'
+      - 'tests/test_live_numba_milestones.py'
+      - 'tests/test_live_cython_milestones.py'
+      - '.github/workflows/research-unified-live-milestones.yml'
+  workflow_dispatch:
+jobs:
+  native-observation-parity:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python-version: ['3.10', '3.12']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install production extension and optional Numba
+        run: python -m pip install -e ".[numba]"
+      - name: Install research-only Cython build requirements
+        run: python -m pip install "setuptools>=70" "Cython>=3.2,<4"
+      - name: Compile separate pinned Cython observation extension
+        run: python -m experiments.build_live_cython
+      - name: Require genuine native imports and independent Cython clone
+        run: python -c "import pcc_step, pcc_step_live_research, numba; print(pcc_step.pcc_propagate, pcc_step_live_research.pcc_propagate, numba.__version__)"
+      - name: Test unified interface and source-exact observers (synthetic only)
+        run: |
+          python -m unittest discover -s tests -p test_unified_live_milestones.py -v
+          python -m unittest discover -s tests -p test_unified_live_integration.py -v
+          python -m unittest discover -s tests -p test_live_numpy_milestones.py -v
+          python -m unittest discover -s tests -p test_live_numba_milestones.py -v
+          python -m unittest discover -s tests -p test_live_cython_milestones.py -v
+      - name: Run full existing PCC regression (no P2 real-data cases)
+        run: python -m unittest discover -s tests -v
