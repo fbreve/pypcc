@@ -1,0 +1,49 @@
+name: Research observed facade versus default fit CPU (synthetic)
+on:
+  pull_request:
+    paths:
+      - 'experiments/observed_estimator.py'
+      - 'experiments/bench_observed_facade_default.py'
+      - 'tests/test_observed_facade_default_cpu_contract.py'
+      - '.github/workflows/research-observed-facade-default-cpu.yml'
+  workflow_dispatch:
+jobs:
+  paired-default-vs-facade:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python-version: ['3.12']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install original compiled project with Numba
+        run: python -m pip install -e ".[numba]"
+      - name: Install isolated Cython research prerequisites
+        run: python -m pip install "setuptools>=70" "Cython>=3.2,<4"
+      - name: Compile the source-pinned separate observer
+        run: python -m experiments.build_live_cython
+      - name: Config tests without fitting
+        run: python -m unittest discover -s tests -p test_observed_facade_default_cpu_contract.py -v
+      - name: NumPy actual default versus facade CPU
+        run: python -m experiments.bench_observed_facade_default --backend numpy --iterations 1200 --fits 2 --repeats 3 --output facade-default-results/numpy.json
+      - name: Numba actual default versus facade CPU
+        run: python -m experiments.bench_observed_facade_default --backend numba --iterations 3500 --fits 100 --repeats 3 --output facade-default-results/numba.json
+      - name: Cython no-stop actual default versus facade CPU
+        run: python -m experiments.bench_observed_facade_default --backend cython --iterations 3500 --fits 100 --repeats 3 --output facade-default-results/cython-no-stop.json
+      - name: Cython cached actual default versus facade CPU
+        run: python -m experiments.bench_observed_facade_default --backend cython --mode early-cached --iterations 3500 --fits 100 --repeats 3 --output facade-default-results/cython-cached.json
+      - name: Upload aggregate CPU-only evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: observed-facade-default-${{ runner.os }}-py${{ matrix.python-version }}
+          path: facade-default-results/*.json
+          if-no-files-found: warn
+          retention-days: 7
