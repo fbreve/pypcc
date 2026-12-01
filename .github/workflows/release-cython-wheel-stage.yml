@@ -1,4 +1,4 @@
-name: Build isolated 1.5.0rc1 observer wheels for audit (NO PUBLISH)
+name: Build isolated 1.5.0 final-version candidate wheels (NO PUBLISH)
 on:
   pull_request:
     paths:
@@ -26,8 +26,8 @@ jobs:
           python-version: '3.12'
       - name: Install staging build tooling only
         run: python -m pip install "setuptools>=70" "wheel" "Cython>=3.2,<4" "numpy>=2,<3" "cibuildwheel==4.3.3"
-      - name: Verify RC1 metadata and frozen native source
-        run: python release_tools/verify_v150rc1_metadata.py
+      - name: Verify final-version metadata and frozen native source
+        run: python release_tools/verify_v150_final_metadata.py
       - name: Validate frozen source blob and prepare isolated observer
         run: python tools/release_cython/prepare.py
       - name: Build ABI-specific Linux/Windows wheels
@@ -45,7 +45,7 @@ jobs:
       - name: Upload ONLY audited metadata, NOT wheel binaries
         uses: actions/upload-artifact@v4
         with:
-          name: rc1-cython-manifests-${{ runner.os }}-amd64
+          name: final-candidate-cython-manifests-${{ runner.os }}-amd64
           path: |
             wheelhouse/SHA256SUMS.txt
             wheelhouse/artifact-manifest.json
