@@ -16,8 +16,8 @@ from tools.build_live_cython import (  # noqa: E402
     ORIGINAL, EXPECTED_GIT_BLOB, generate, source_blob_sha,
 )
 
-REVIEWED_CORE = "1.4.0"
-CANDIDATE_SUFFIX = ".dev1"
+REVIEWED_CORE = "1.5.0rc1"
+CANDIDATE_SUFFIX = ""
 MODULE = "pcc_step_live_research"
 
 
@@ -26,7 +26,7 @@ def prepare():
     if current_version != REVIEWED_CORE:
         raise RuntimeError(
             f"unreviewed PCC release version {current_version!r}; "
-            f"staging only supports {REVIEWED_CORE!r}"
+            f"RC1 builder only supports {REVIEWED_CORE!r}"
         )
     raw = ORIGINAL.read_bytes().replace(b"\r\n", b"\n")
     if b"\r" in raw or source_blob_sha(raw) != EXPECTED_GIT_BLOB:
