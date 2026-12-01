@@ -206,6 +206,37 @@ class ObservedEstimatorTests(unittest.TestCase):
         self.assertEqual(set(observed.estimator.__dict__), old_keys)
         self.assertNotIn("_get_backend_fn", observed.estimator.__dict__)
 
+    def test_cython_version_guard_rejects_unexpected_core_before_fit(self):
+        from pcc_observation_support.cython_compat import (
+            require_compatible_cython_wheel,
+        )
+        from types import SimpleNamespace
+        from importlib import metadata
+
+        native = SimpleNamespace(__file__="pcc_step_live_research.fake.so")
+        with patch.object(metadata, "version", side_effect=["9.9.9", "0.0.0.dev0"]):
+            with self.assertRaisesRegex(RuntimeError, "unsupported.*version pair"):
+                require_compatible_cython_wheel(native)
+
+    def test_cython_wheel_guard_rejects_untracked_extension(self):
+        from pcc_observation_support.cython_compat import (
+            require_compatible_cython_wheel,
+        )
+        from types import SimpleNamespace
+        from importlib import metadata
+        from pathlib import Path
+
+        class FakeDist:
+            files = ("pcc_step_live_research.cpython-312-x86_64-linux-gnu.so",)
+            def locate_file(self, item):
+                return Path("/expected/package") / str(item)
+
+        native = SimpleNamespace(__file__="/unexpected/package/pcc_step_live_research.cpython-312-x86_64-linux-gnu.so")
+        with patch.object(metadata, "version", side_effect=["1.4.0", "0.0.0.dev0"]), \
+             patch.object(metadata, "distribution", return_value=FakeDist()):
+            with self.assertRaisesRegex(RuntimeError, "not the extension owned"):
+                require_compatible_cython_wheel(native)
+
     def test_explicit_backend_and_isolated_instance_required(self):
         for impl in ("auto", "CUDA", None, ""):
             with self.subTest(impl=impl), self.assertRaises(ValueError):

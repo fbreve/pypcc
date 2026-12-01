@@ -12,6 +12,7 @@ import numpy as np
 
 from pcc import ParticleCompetitionAndCooperation
 from pcc_observation_support.live_milestones import Snapshot, observe_sequential, _validate_request
+from pcc_observation_support.cython_compat import require_compatible_cython_wheel
 
 
 @dataclass(frozen=True)
@@ -117,6 +118,8 @@ def _require_exact_backend(model, backend):
             ) from error
         if not callable(research):
             raise RuntimeError("Cython observer is not callable")
+        import pcc_step_live_research as native_observer
+        require_compatible_cython_wheel(native_observer)
 
 
 def fit_predict_observed(
