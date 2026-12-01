@@ -55,6 +55,12 @@ def check_wheel(wheel, source, core_version_file, source_commit, candidate_head_
         if any(name != modules[0] and not name.startswith(prefix)
                for name in filenames):
             raise RuntimeError("unexpected content alongside observer extension")
+        license_members = [name for name in filenames
+                           if name.startswith(prefix) and Path(name).name == "LICENSE"]
+        original_license = Path(source).resolve().with_name("LICENSE")
+        if (not original_license.is_file() or len(license_members) != 1
+                or archive.read(license_members[0]) != original_license.read_bytes()):
+            raise RuntimeError("missing or mismatched project MIT LICENSE in observer wheel")
         wheel_meta_path = prefix + "WHEEL"
         record_path = prefix + "RECORD"
         for name in (prefix + "METADATA", wheel_meta_path, record_path):
