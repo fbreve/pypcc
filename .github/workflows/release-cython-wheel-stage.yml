@@ -1,7 +1,9 @@
-name: Stage optional Cython wheels with audited manifest (NO PUBLISH)
+name: Build isolated 1.5.0rc1 observer wheels for audit (NO PUBLISH)
 on:
   pull_request:
     paths:
+      - 'VERSION'
+      - 'pcc_step.pyx'
       - 'tools/build_live_cython.py'
       - 'tools/release_cython/**'
       - '.github/workflows/release-cython-wheel-stage.yml'
@@ -24,6 +26,8 @@ jobs:
           python-version: '3.12'
       - name: Install staging build tooling only
         run: python -m pip install "setuptools>=70" "wheel" "Cython>=3.2,<4" "numpy>=2,<3" "cibuildwheel==4.3.3"
+      - name: Verify RC1 metadata and frozen native source
+        run: python release_tools/verify_v150rc1_metadata.py
       - name: Validate frozen source blob and prepare isolated observer
         run: python tools/release_cython/prepare.py
       - name: Build ABI-specific Linux/Windows wheels
@@ -31,17 +35,19 @@ jobs:
           CIBW_BUILD: "cp310-* cp312-*"
           CIBW_SKIP: "*-musllinux_*"
           CIBW_ARCHS: auto64
-          # The native observer imports pcc_metrics from the *core* PCC package.
-          # Install the exact local core into the per-Python test venv, then
-          # import both installed extensions from cibuildwheel's temp directory.
-          CIBW_TEST_COMMAND: 'python -m pip install --no-deps "{project}" && python -c "import pcc_step, pcc_metrics, pcc_step_live_research as m; assert callable(m.pcc_propagate)"'
+          # Inside cibuildwheel the optional module imports pcc_metrics from
+          # the core, which is installed and exercised in the separate integrated
+          # parity workflow. Here test the wheel's isolated installed file only.
+          CIBW_TEST_COMMAND: 'python -c "import importlib.util as u; s=u.find_spec(\"pcc_step_live_research\"); assert s and s.origin and s.origin.endswith((\".so\",\".pyd\"))"'
         run: python -m cibuildwheel tools/release_cython --output-dir wheelhouse
       - name: Audit archive membership, platform tags and SHA-256
         run: python tools/release_cython/audit.py wheelhouse
-      - name: Upload ephemeral, UNPUBLISHED staging artifacts
+      - name: Upload ONLY audited metadata, NOT wheel binaries
         uses: actions/upload-artifact@v4
         with:
-          name: optional-cython-staging-${{ runner.os }}-amd64
-          path: wheelhouse/
+          name: rc1-cython-manifests-${{ runner.os }}-amd64
+          path: |
+            wheelhouse/SHA256SUMS.txt
+            wheelhouse/artifact-manifest.json
           if-no-files-found: error
           retention-days: 7
