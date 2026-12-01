@@ -13,8 +13,8 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[2]
 NAME = "pypcc_live_cython"
-EXPECTED_CORE = "1.4.0"
-EXPECTED_VERSION = EXPECTED_CORE + ".dev1"
+EXPECTED_CORE = "1.5.0rc1"
+EXPECTED_VERSION = EXPECTED_CORE
 SOURCE_BLOB = "021c9a2c34f912e0d8382f05d0e21b9713ffd5fc"
 PATTERN = re.compile(
     rf"^{NAME}-{re.escape(EXPECTED_VERSION)}-(cp310|cp312)-\1-(.+)\.whl$"
@@ -109,7 +109,7 @@ def stage(directory, *, expected_platform=None):
             "SHA-256 detects byte changes but does not authenticate provenance",
             "Portable Linux tags require cibuildwheel/auditwheel inspection",
             "No macOS, Python 3.11, Python 3.13, arm64 or cross-build certification",
-            "An official wheel requires separate final version/policy review",
+            "RC1 candidate is not approved for publication or stable release",
         ],
     }
     (directory / "artifact-manifest.json").write_text(
