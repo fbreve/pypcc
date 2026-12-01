@@ -94,6 +94,20 @@ class CompleteBundleTests(unittest.TestCase):
         self.assertEqual(len(report["wheel_pairs"]), 4)
         self.assertFalse(report["release_approved"])
         self.assertEqual(len(report["sha256sums"].splitlines()), 9)
+        for line in report["sha256sums"].splitlines():
+            digest, name = line.split("  ", 1)
+            self.assertEqual(sha256((self.path / name).read_bytes()), digest)
+
+    def test_extra_nested_file_rejected(self):
+        part = self.parts / f"unpublished-v1.5.0-part-linux-cp310-{COMMIT}"
+        (part / "release-audit/unexpected.txt").write_text("extra", encoding="utf-8")
+        with self.assertRaisesRegex(RuntimeError, "unexpected staged file inventory"):
+            audit.verify_staged_bundle(self.parts, self.source, COMMIT)
+
+    def test_extra_top_level_file_rejected(self):
+        (self.parts / "unexpected.txt").write_text("extra", encoding="utf-8")
+        with self.assertRaisesRegex(RuntimeError, "non-directory staging entry"):
+            audit.verify_staged_bundle(self.parts, self.source, COMMIT)
 
     def test_missing_platform_pair_rejected(self):
         part = self.parts / f"unpublished-v1.5.0-part-linux-cp310-{COMMIT}"

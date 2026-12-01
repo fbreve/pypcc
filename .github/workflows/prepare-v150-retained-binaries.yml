@@ -153,7 +153,7 @@ jobs:
           python -c "import glob,subprocess,sys; c=glob.glob('core-wheels/*.whl'); o=glob.glob('observer-wheels/*.whl'); assert len(c)==len(o)==1,(c,o); subprocess.run([sys.executable,'-m','pip','install',c[0]],check=True); subprocess.run([sys.executable,'-m','pip','install','--no-deps',o[0]],check=True)"
       - name: Verify package versions and Cython native module isolation
         run: |
-          python -c "from importlib import metadata; from pcc_observation_support.cython_compat import require_compatible_cython_wheel; import pcc_step,pcc_step_live_research; assert metadata.version('pcc_step')=='1.5.0'; assert metadata.version('pypcc-live-cython')=='1.5.0'; assert pcc_step.__file__!=pcc_step_live_research.__file__; assert require_compatible_cython_wheel(pcc_step_live_research)==('1.5.0','1.5.0')"
+          python -I -c "from importlib import metadata; from pcc_observation_support.cython_compat import require_compatible_cython_wheel; import pcc_step,pcc_step_live_research; assert metadata.version('pcc_step')=='1.5.0'; assert metadata.version('pypcc-live-cython')=='1.5.0'; assert pcc_step.__file__!=pcc_step_live_research.__file__; assert require_compatible_cython_wheel(pcc_step_live_research)==('1.5.0','1.5.0')"
       - name: Test installed native parity on generated synthetic graph ONLY
         run: python tests/verify_installed_optional_cython_observation.py
       - name: Audit exact core+observer binary pair, license, RECORD and SHA-256
@@ -200,9 +200,12 @@ jobs:
           SOURCE_SHA: ${{ needs.source-gate.outputs.source_sha }}
         run: |
           set -euo pipefail
-          python release_tools/verify_retained_bundle.py \
+          python -m release_tools.verify_retained_bundle \
             --source-root . --source-commit "$SOURCE_SHA" \
             --staged staged --output complete-audit
+      - name: Independently verify all nine checksums using actual artifact-relative paths
+        shell: bash
+        run: sha256sum -c complete-audit/COMPLETE-SHA256SUMS.txt
       - name: Retain the COMPLETE 9-file set for at most 90 days
         uses: actions/upload-artifact@v4
         with:

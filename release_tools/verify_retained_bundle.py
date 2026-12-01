@@ -6,7 +6,6 @@ from a single approved source Git commit. Never publishes or authorizes release.
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 from pathlib import Path
 import re
@@ -20,6 +19,17 @@ MATRIX = (
     ("linux", "cp310"), ("linux", "cp312"),
     ("windows", "cp310"), ("windows", "cp312"),
 )
+
+
+def verify_part_inventory(part: Path, expected: set[str]) -> None:
+    """No extra files, symbolic links or unexpected directories in a retained part."""
+    entries = list(part.rglob("*"))
+    if any(p.is_symlink() or not (p.is_file() or p.is_dir()) for p in entries):
+        raise RuntimeError("unsafe staged entry")
+    actual = {p.relative_to(part).as_posix() for p in entries if p.is_file()}
+    if actual != expected:
+        raise RuntimeError(f"unexpected staged file inventory in {part.name}: "
+                           f"missing={sorted(expected-actual)} extra={sorted(actual-expected)}")
 
 
 def verify_staged_bundle(staged: Path, source_root: Path,
@@ -40,7 +50,9 @@ def verify_staged_bundle(staged: Path, source_root: Path,
     }
     sdist_part = f"unpublished-v1.5.0-part-sdist-{source_commit}"
     expected_parts.add(sdist_part)
-    actual_parts = {p.name for p in root.iterdir() if p.is_dir()}
+    actual_parts = {p.name for p in root.iterdir()}
+    if any(not p.is_dir() or p.is_symlink() for p in root.iterdir()):
+        raise RuntimeError("unexpected non-directory staging entry")
     if actual_parts != expected_parts:
         raise RuntimeError(
             f"incomplete or unexpected 5-part staging bundle: "
@@ -54,6 +66,10 @@ def verify_staged_bundle(staged: Path, source_root: Path,
     if len(sdists) != 1:
         raise RuntimeError("expected exactly one sdist in source stage")
     sdist = sdists[0]
+    verify_part_inventory(source_dir, {
+        f"sdist-stage/{sdist.name}", "sdist-audit/sdist-manifest.json",
+        "sdist-audit/sdist-SHA256SUMS.txt",
+    })
     current_sdist = audit_sdist(sdist, source)
     current_sdist["source_commit"] = source_commit
     original_sdist = json.loads(
@@ -69,13 +85,22 @@ def verify_staged_bundle(staged: Path, source_root: Path,
         raise RuntimeError("source tarball SHA256SUMS mismatch")
 
     package_infos = []
-    checksum_lines = [expected_sdist_sum]
+    # Paths are relative to the root of the downloaded COMPLETE artifact,
+    # not to the manifest directory; they work with sha256sum -c from that root.
+    checksum_lines = [
+        f"{current_sdist['sha256']}  staged/{sdist.relative_to(root).as_posix()}\n"
+    ]
     for platform, abi in MATRIX:
         part = root / f"unpublished-v1.5.0-part-{platform}-{abi}-{source_commit}"
         cores = list((part / "core-wheels").glob("*.whl"))
         observers = list((part / "observer-wheels").glob("*.whl"))
         if len(cores) != 1 or len(observers) != 1:
             raise RuntimeError(f"incomplete binary wheel pair: {platform}/{abi}")
+        verify_part_inventory(part, {
+            f"core-wheels/{cores[0].name}",
+            f"observer-wheels/{observers[0].name}",
+            "release-audit/manifest.json", "release-audit/SHA256SUMS.txt",
+        })
         inspected = build_manifest(
             source, source_commit, cores[0], observers[0], abi, platform
         )
@@ -95,7 +120,10 @@ def verify_staged_bundle(staged: Path, source_root: Path,
             "python_abi": abi,
             "artifacts": inspected["artifacts"],
         })
-        checksum_lines.append(actual_checksums)
+        for entry, path in zip(inspected["artifacts"], (cores[0], observers[0])):
+            checksum_lines.append(
+                f"{entry['sha256']}  staged/{path.relative_to(root).as_posix()}\n"
+            )
 
     return {
         "schema": "pypcc-v1.5.0-complete-retention-bundle/v1",
