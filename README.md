@@ -86,6 +86,25 @@ NumPy selection always uses NumPy. Sequential backend selection retains existing
 fallbacks: Cython -> Numba -> NumPy; Numba -> Cython -> NumPy. Synchronous mode
 requires explicit NumPy and has no fallback.
 
+## Optional propagation snapshots (v1.5.0 candidate)
+
+The proposed v1.5.0 adds an **opt-in companion module**,
+`pcc_observation`, for snapshots at selected propagation milestones.
+The original `ParticleCompetitionAndCooperation.fit_predict()` method is
+unchanged, and observation is never enabled automatically.
+
+The observation API supports explicitly selected sequential `numpy`,
+`numba` (install `[numba]`), and `cython` backends. It rejects automatic
+fallback. The Cython observer uses the *separate* optional distribution
+`pypcc-live-cython`, version-locked to the core `pcc_step`, and is not
+included in the default package. **The 1.5.0 Cython wheel is not yet published
+or available as a one-command install.**
+
+See [the observation API example and limitations](docs/optional-observation-api.md),
+[the provisional release notes](docs/v1.5.0-release-notes-draft.md), and
+[the final-candidate validation plan](docs/v1.5.0-final-validation.md).
+Note that snapshot retention budgets do not bound transient peak memory.
+
 ## Minimal usage
 
 Labels use `-1` for unlabeled nodes. At least two classes must have labeled seeds.
