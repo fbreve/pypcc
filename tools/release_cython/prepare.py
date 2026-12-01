@@ -32,6 +32,15 @@ def prepare():
     if b"\r" in raw or source_blob_sha(raw) != EXPECTED_GIT_BLOB:
         raise RuntimeError("release-candidate native source does not match audited Git blob")
 
+    # A separate binary distribution must carry the project MIT license.
+    original_license = ROOT / "LICENSE"
+    if not original_license.is_file():
+        raise RuntimeError("missing project MIT license for optional wheel")
+    license_copy = BUILD_DIR / "LICENSE"
+    shutil.copyfile(original_license, license_copy)
+    if license_copy.read_bytes() != original_license.read_bytes():
+        raise RuntimeError("optional wheel license differs from reviewed project license")
+
     generated = generate()  # Existing fail-closed, hotloop-preserving transform.
     output = BUILD_DIR / f"{MODULE}.pyx"
     shutil.copyfile(generated, output)
