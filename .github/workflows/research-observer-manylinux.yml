@@ -44,6 +44,9 @@ jobs:
           IMAGE: quay.io/pypa/manylinux_2_28_x86_64:2026.05.07-2
         run: |
           set -euo pipefail
+          # Create the metadata directory as the host runner BEFORE Docker
+          # writes auditwheel logs as root into this bind-mounted location.
+          mkdir -p preflight-meta
           docker run --rm \
             --env PY_ABI="$PY_ABI" \
             --volume "$GITHUB_WORKSPACE:/work" \
