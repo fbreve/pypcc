@@ -69,6 +69,8 @@ def build_wheel():
         description="OPTIONAL pinned research-only PCC native observer",
         python_requires=">=3.10",
         install_requires=["numpy>=2,<3"],
+        packages=[],
+        py_modules=[],
         ext_modules=cythonize([extension], language_level="3", force=True),
         zip_safe=False,
         script_args=[
