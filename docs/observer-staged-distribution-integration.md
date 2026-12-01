@@ -1,3 +1,7 @@
+**Historical staging record (PR #308).** The integrated unpublished `1.5.0rc1` candidate supersedes its `1.4.0/1.4.0.dev1` setup; see `docs/v1.5.0-rc1-validation.md`. The historical evidence below describes the earlier PR and must not be used as installation guidance for RC1.
+
+---
+
 # Consolidating optional Cython observation distribution — staging proposal
 
 This integration draft is stacked on [#304](https://github.com/fbreve/pypcc/pull/304), and consumes the **exact** staged builder commit `4886e9abff9ea5fa4f9c9c50662543e176dea5a2` from [#305](https://github.com/fbreve/pypcc/pull/305). The former `pypcc-live-cython-research==0.0.0.dev0` is no longer accepted in this candidate; the **single staging distribution** is `pypcc-live-cython==1.4.0.dev1`. Its native import remains `pcc_step_live_research` (no algorithm or ABI changes).
