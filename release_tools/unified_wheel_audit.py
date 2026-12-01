@@ -19,7 +19,6 @@ DIST_NAME = "pypcc-live-cython"
 DIST_VERSION = "1.5.0rc1"
 CORE_VERSION = "1.5.0rc1"
 ORIGINAL_SOURCE_BLOB = "021c9a2c34f912e0d8382f05d0e21b9713ffd5fc"
-PINNED_STAGER_COMMIT = None  # Built from this same candidate checkout; see source_commit in CI
 
 
 def blob_sha(data):
@@ -30,8 +29,10 @@ def blob_sha(data):
     return hashlib.sha1(header + canonical).hexdigest()
 
 
-def check_wheel(wheel, source, core_version_file):
+def check_wheel(wheel, source, core_version_file, source_commit):
     wheel = Path(wheel)
+    if not re.fullmatch(r'[a-f0-9]{40}', source_commit):
+        raise RuntimeError('invalid source commit SHA-1')
     if Path(core_version_file).read_text(encoding="utf-8").strip() != CORE_VERSION:
         raise RuntimeError("unreviewed core version; refusing staged wheel")
     if blob_sha(Path(source).read_bytes()) != ORIGINAL_SOURCE_BLOB:
@@ -108,7 +109,7 @@ def check_wheel(wheel, source, core_version_file):
             "distribution": DIST_NAME,
             "version": DIST_VERSION,
             "compatible_core": CORE_VERSION,
-            "generator_commit": PINNED_STAGER_COMMIT,
+            "candidate_source_commit": source_commit,
             "source_blob": ORIGINAL_SOURCE_BLOB,
             "wheel_filename": wheel.name,
             "wheel_sha256": hashlib.sha256(wheel.read_bytes()).hexdigest(),
@@ -129,9 +130,10 @@ def main():
     p.add_argument("--wheel", required=True)
     p.add_argument("--source", required=True)
     p.add_argument("--core-version-file", required=True)
+    p.add_argument("--source-commit", required=True)
     p.add_argument("--output", required=True)
     args = p.parse_args()
-    m = check_wheel(args.wheel, args.source, args.core_version_file)
+    m = check_wheel(args.wheel, args.source, args.core_version_file, args.source_commit)
     output = Path(args.output)
     output.mkdir(parents=True, exist_ok=True)
     (output / "manifest.json").write_text(
