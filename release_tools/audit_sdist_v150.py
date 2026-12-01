@@ -62,6 +62,8 @@ def audit_sdist(path: Path, source_root: Path) -> dict:
         unpacked_size = 0
         for m in members:
             name = m.name
+            if name == PREFIX and m.isdir():
+                continue  # setuptools may write a root directory entry
             if ("\\" in name or name.startswith("/") or
                     any(p in (".", "..", "") for p in name.split("/")) or
                     not name.startswith(PREFIX + "/")):
