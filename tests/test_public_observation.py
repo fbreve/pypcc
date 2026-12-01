@@ -214,7 +214,11 @@ class ObservedEstimatorTests(unittest.TestCase):
         from importlib import metadata
 
         native = SimpleNamespace(__file__="pcc_step_live_research.fake.so")
-        with patch.object(metadata, "version", side_effect=["9.9.9", "0.0.0.dev0"]):
+        # The test needs both version and distribution stubs: otherwise an
+        # absent optional wheel correctly fails at the earlier missing-wheel
+        # admission check, before the intended version mismatch assertion.
+        with patch.object(metadata, "version", side_effect=["9.9.9", "0.0.0.dev0"]), \
+             patch.object(metadata, "distribution", return_value=object()):
             with self.assertRaisesRegex(RuntimeError, "unsupported.*version pair"):
                 require_compatible_cython_wheel(native)
 
