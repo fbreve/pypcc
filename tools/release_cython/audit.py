@@ -50,6 +50,9 @@ def audit_one(path, expected_platform):
         for suffix in ("WHEEL", "METADATA", "RECORD"):
             if dist + suffix not in entries:
                 raise RuntimeError(f"missing wheel metadata: {suffix}")
+        license_members = [n for n in entries if n.startswith(dist) and Path(n).name == "LICENSE"]
+        if len(license_members) != 1 or z.read(license_members[0]) != (ROOT / "LICENSE").read_bytes():
+            raise RuntimeError("optional wheel lacks the exact project MIT LICENSE")
         metadata = z.read(dist + "METADATA").decode("utf-8")
         if "Name: pypcc-live-cython\n" not in metadata.replace("\r\n", "\n"):
             raise RuntimeError("wrong wheel distribution name")
