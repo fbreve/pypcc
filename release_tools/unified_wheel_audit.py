@@ -1,4 +1,4 @@
-"""Fail-closed preflight for the integrated RC1 optional Cython wheel.
+"""Fail-closed audit for the integrated unpublished final-version wheel.
 
 This checks the locally BUILT artifact's structure and hashes. It is not
 proof of a signed supply chain, cross-platform ABI safety or a release.
@@ -16,8 +16,8 @@ import sys
 import zipfile
 
 DIST_NAME = "pypcc-live-cython"
-DIST_VERSION = "1.5.0rc1"
-CORE_VERSION = "1.5.0rc1"
+DIST_VERSION = "1.5.0"
+CORE_VERSION = "1.5.0"
 ORIGINAL_SOURCE_BLOB = "021c9a2c34f912e0d8382f05d0e21b9713ffd5fc"
 
 
@@ -119,7 +119,7 @@ def check_wheel(wheel, source, core_version_file, source_commit):
             "limitations": [
                 "Staging only, not a release",
                 "RECORD and SHA256 establish integrity only, not trusted provenance",
-                "Core and observer 1.5.0rc1 are unpublished release candidates",
+                "Core and observer 1.5.0 are unreleased candidates pending approval",
                 "Only tested ABI/platform combinations may be claimed",
             ],
         }
