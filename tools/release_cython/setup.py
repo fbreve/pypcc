@@ -1,7 +1,7 @@
 """Build-only native observer wheel. Invoke only after prepare.py in CI.
 
 No file in the production PyPCC distribution is changed or installed by
-building this package. A release must replace this *dev* version after review.
+building this package. RC1 is an isolated unpublished test candidate.
 """
 from pathlib import Path
 from setuptools import Extension, setup
@@ -18,7 +18,7 @@ if not pyx.is_file() or not core.is_file() or not candidate.is_file():
     raise RuntimeError("missing staged source/version; run prepare.py first")
 core_version = core.read_text(encoding="utf-8").strip()
 candidate_version = candidate.read_text(encoding="utf-8").strip()
-if core_version != "1.4.0" or candidate_version != core_version + ".dev1":
+if core_version != "1.5.0rc1" or candidate_version != core_version:
     raise RuntimeError("unsupported release candidate version; re-audit first")
 
 flags = ["/O2"] if os.name == "nt" else ["-O3"]
