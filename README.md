@@ -1,5 +1,12 @@
 # Particle Competition and Cooperation
+
 Python implementation of the semi-supervised learning method "Particle Competition and Cooperation" (PCC).
+
+[![Latest release](https://img.shields.io/github/v/release/fbreve/pypcc)](https://github.com/fbreve/pypcc/releases/latest)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![PCC regression](https://github.com/fbreve/pypcc/actions/workflows/pcc-regression.yml/badge.svg)](https://github.com/fbreve/pypcc/actions/workflows/pcc-regression.yml)
+
+**Latest stable release:** [v1.5.0](https://github.com/fbreve/pypcc/releases/tag/v1.5.0), including optional propagation observations for NumPy, Numba and Cython.
 
 The PCC method predates this Python package; see the [original scientific publication](https://doi.org/10.1109/TKDE.2011.119) and an earlier [MATLAB/MEX implementation by Fabricio Breve](https://github.com/fbreve/Particle-Competition-and-Cooperation).
 
@@ -39,7 +46,58 @@ Matplotlib is optional for plots and research reports; it is not needed by the
 minimal example. The repository's distribution name remains `pcc_step`; import
 the library with `from pcc import ParticleCompetitionAndCooperation`.
 
-Clone the repository and use an isolated environment:
+### Install a published wheel (recommended)
+
+Download the core wheel matching your operating system and CPython version
+from the [v1.5.0 release](https://github.com/fbreve/pypcc/releases/tag/v1.5.0).
+A compiler is not needed for these precompiled wheels. The optional Cython
+observer is only necessary for Cython **observation**, not ordinary Cython
+classification.
+
+| Platform | Python | Core wheel | Optional Cython observer |
+| --- | --- | --- | --- |
+| Windows x86-64 | 3.10 | [Download](https://github.com/fbreve/pypcc/releases/download/v1.5.0/pcc_step-1.5.0-cp310-cp310-win_amd64.whl) | [Download](https://github.com/fbreve/pypcc/releases/download/v1.5.0/pypcc_live_cython-1.5.0-cp310-cp310-win_amd64.whl) |
+| Windows x86-64 | 3.12 | [Download](https://github.com/fbreve/pypcc/releases/download/v1.5.0/pcc_step-1.5.0-cp312-cp312-win_amd64.whl) | [Download](https://github.com/fbreve/pypcc/releases/download/v1.5.0/pypcc_live_cython-1.5.0-cp312-cp312-win_amd64.whl) |
+| Linux x86-64 | 3.10 | [Download](https://github.com/fbreve/pypcc/releases/download/v1.5.0/pcc_step-1.5.0-cp310-cp310-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl) | [Download](https://github.com/fbreve/pypcc/releases/download/v1.5.0/pypcc_live_cython-1.5.0-cp310-cp310-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl) |
+| Linux x86-64 | 3.12 | [Download](https://github.com/fbreve/pypcc/releases/download/v1.5.0/pcc_step-1.5.0-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl) | [Download](https://github.com/fbreve/pypcc/releases/download/v1.5.0/pypcc_live_cython-1.5.0-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl) |
+
+Create an isolated environment with the matching Python interpreter:
+
+```sh
+python -m venv .venv
+```
+
+Activate it with `.venv\\Scripts\\Activate.ps1` in Windows PowerShell or
+`source .venv/bin/activate` on Linux. For example, after downloading the
+Windows CPython 3.12 core wheel, run in its directory:
+
+```sh
+python -m pip install --upgrade pip
+python -m pip install ./pcc_step-1.5.0-cp312-cp312-win_amd64.whl
+# Optional Numba backend:
+python -m pip install numba
+# Optional Cython observation (download the matching wheel first):
+python -m pip install ./pypcc_live_cython-1.5.0-cp312-cp312-win_amd64.whl
+```
+
+For Linux or Python 3.10, substitute the matching downloaded filenames.
+Check your downloads against the release's
+[SHA-256 checksums](https://github.com/fbreve/pypcc/releases/download/v1.5.0/SHA256SUMS.txt).
+These packages are distributed through GitHub Releases; installing the
+unqualified name `pypcc` from PyPI does not install this repository's
+v1.5.0 release.
+
+### Install from source
+
+For environments outside the prebuilt matrix, or to build from source,
+use the [v1.5.0 source distribution](https://github.com/fbreve/pypcc/releases/download/v1.5.0/pcc_step-1.5.0.tar.gz)
+with `python -m pip install ./pcc_step-1.5.0.tar.gz` in an activated
+environment. This requires a supported compiler and build dependencies.
+Availability of a source build is not a guarantee of compatibility on
+untested platforms or newer Python versions. The optional native Cython
+observer has no published source distribution of its own.
+
+For development, clone the repository and use an isolated environment:
 
 ```sh
 git clone https://github.com/fbreve/pypcc.git
@@ -48,7 +106,7 @@ python -m venv .venv
 ```
 
 Activate with `.venv\Scripts\Activate.ps1` in Windows PowerShell, or
-`source .venv/bin/activate` on Linux. Install the library and optional Numba backend:
+`source .venv/bin/activate` on Linux. Install the library in editable mode with the optional Numba backend:
 
 ```sh
 python -m pip install --upgrade pip
@@ -86,9 +144,9 @@ NumPy selection always uses NumPy. Sequential backend selection retains existing
 fallbacks: Cython -> Numba -> NumPy; Numba -> Cython -> NumPy. Synchronous mode
 requires explicit NumPy and has no fallback.
 
-## Optional propagation snapshots (v1.5.0 candidate)
+## Optional propagation snapshots (since v1.5.0)
 
-The proposed v1.5.0 adds an **opt-in companion module**,
+Version 1.5.0 adds an **opt-in companion module**,
 `pcc_observation`, for snapshots at selected propagation milestones.
 The original `ParticleCompetitionAndCooperation.fit_predict()` method is
 unchanged, and observation is never enabled automatically.
@@ -97,13 +155,31 @@ The observation API supports explicitly selected sequential `numpy`,
 `numba` (install `[numba]`), and `cython` backends. It rejects automatic
 fallback. The Cython observer uses the *separate* optional distribution
 `pypcc-live-cython`, version-locked to the core `pcc_step`, and is not
-included in the default package. **The 1.5.0 Cython wheel is not yet published
-or available as a one-command install.**
+included in the default package. Install the matching pair of published 1.5.0
+wheels using the table above for Cython observation.
 
-See [the observation API example and limitations](docs/optional-observation-api.md),
-[the provisional release notes](docs/v1.5.0-release-notes-draft.md), and
-[the final-candidate validation plan](docs/v1.5.0-final-validation.md).
-Note that snapshot retention budgets do not bound transient peak memory.
+For example, with the base package installed:
+
+```python
+import numpy as np
+from pcc_observation import ObservedParticleCompetitionAndCooperation
+
+X = np.array([[0.0], [0.1], [0.2], [1.0], [1.1], [1.2]])
+labels = np.array([0, -1, -1, 1, -1, -1])
+model = ObservedParticleCompetitionAndCooperation(impl="numpy")
+model.build_graph(X, k_nn=2)
+result = model.fit_predict_observed(
+    labels, milestones=(0, 1, 10, 100), max_iter=100,
+    early_stop=False, seed=42,
+)
+print(result.predictions, result.observed_iterations)
+```
+
+See [the observation API reference and limitations](docs/optional-observation-api.md)
+and the [published release notes](https://github.com/fbreve/pypcc/releases/tag/v1.5.0).
+Snapshot retention budgets do not bound transient peak memory; immutable
+snapshot arrays may require approximately twice the configured payload budget
+during copying, in addition to the model's own state.
 
 ## Minimal usage
 
@@ -157,6 +233,7 @@ the **same backend**:
 
 ```python
 model = ParticleCompetitionAndCooperation(impl="numba")
+model.build_graph(X, k_nn=2)  # X and labels from the minimal example above
 predictions = model.fit_predict(labels, seed=42)
 ```
 
