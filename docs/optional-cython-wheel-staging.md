@@ -1,3 +1,7 @@
+**Historical staging record (PR #305).** The current integrated RC1 branch uses `1.5.0rc1` for both distributions and uploads metadata only; the 1.4.0-dev1 instructions below describe the superseded standalone staging workflow. See `docs/v1.5.0-rc1-validation.md`.
+
+---
+
 # Optional Cython wheel — release staging prototype
 
 **This work does not publish or install a public distribution.** It is a focused build-only candidate, independent of the optional observation API in [PR #304](https://github.com/fbreve/pypcc/pull/304). The result is two platform-specific wheels per runner (CPython 3.10 and 3.12) and a SHA-256 manifest. All assets remain short-lived **CI artifacts** until a maintainer separately approves a release.
