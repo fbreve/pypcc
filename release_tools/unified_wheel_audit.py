@@ -1,4 +1,4 @@
-"""Fail-closed preflight for the single staged optional Cython wheel from #305.
+"""Fail-closed preflight for the integrated RC1 optional Cython wheel.
 
 This checks the locally BUILT artifact's structure and hashes. It is not
 proof of a signed supply chain, cross-platform ABI safety or a release.
@@ -16,10 +16,10 @@ import sys
 import zipfile
 
 DIST_NAME = "pypcc-live-cython"
-DIST_VERSION = "1.4.0.dev1"
-CORE_VERSION = "1.4.0"
+DIST_VERSION = "1.5.0rc1"
+CORE_VERSION = "1.5.0rc1"
 ORIGINAL_SOURCE_BLOB = "021c9a2c34f912e0d8382f05d0e21b9713ffd5fc"
-PINNED_STAGER_COMMIT = "4886e9abff9ea5fa4f9c9c50662543e176dea5a2"
+PINNED_STAGER_COMMIT = None  # Built from this same candidate checkout; see source_commit in CI
 
 
 def blob_sha(data):
@@ -36,7 +36,7 @@ def check_wheel(wheel, source, core_version_file):
         raise RuntimeError("unreviewed core version; refusing staged wheel")
     if blob_sha(Path(source).read_bytes()) != ORIGINAL_SOURCE_BLOB:
         raise RuntimeError("original native Git blob mismatch")
-    prefix = "pypcc_live_cython-1.4.0.dev1.dist-info/"
+    prefix = f"pypcc_live_cython-{DIST_VERSION}.dist-info/"
     with zipfile.ZipFile(wheel) as archive:
         info = [entry for entry in archive.infolist() if not entry.is_dir()]
         filenames = [entry.filename for entry in info]
@@ -118,7 +118,7 @@ def check_wheel(wheel, source, core_version_file):
             "limitations": [
                 "Staging only, not a release",
                 "RECORD and SHA256 establish integrity only, not trusted provenance",
-                "Core 1.4.0 and observer 1.4.0.dev1 are temporary",
+                "Core and observer 1.5.0rc1 are unpublished release candidates",
                 "Only tested ABI/platform combinations may be claimed",
             ],
         }
