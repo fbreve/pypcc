@@ -1,4 +1,4 @@
-name: Prepare pinned 1.5.0 binary pairs for retention (MANUAL, NO RELEASE)
+name: Prepare pinned 1.5.0 COMPLETE 9-file retention bundle (MANUAL, NO RELEASE)
 on:
   workflow_dispatch:
     inputs:
@@ -13,6 +13,7 @@ on:
 
 # Deliberately NO pull_request, push, tag, publish, PyPI or GitHub Release trigger.
 # No write token or release API. May run only from master AFTER an approved merge.
+# Only the final 9-file bundle is kept for 90 days; intermediate assets expire in 1 day.
 permissions:
   contents: read
 
@@ -49,6 +50,46 @@ jobs:
           echo 'This only stages compiled archives as expiring GitHub Actions artifacts.'
           echo 'Artifacts on public repos may be downloadable; they are NOT a private vault.'
           echo 'This job cannot publish, tag, merge, or create a GitHub Release.'
+
+  source-build:
+    name: staged core sdist for the EXACT approved source
+    needs: source-gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout approved master source SHA
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.source-gate.outputs.source_sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify exact source and version
+        run: python release_tools/verify_v150_final_metadata.py
+      - name: Install packaging frontend with isolated build support
+        run: python -m pip install "build>=1,<2"
+      - name: Build the 1.5.0 core sdist from the same pinned source
+        run: python -m build --sdist --outdir sdist-stage
+      - name: Audit source bytes, metadata, license and SHA-256
+        shell: bash
+        env:
+          SOURCE_SHA: ${{ needs.source-gate.outputs.source_sha }}
+        run: |
+          set -euo pipefail
+          python release_tools/audit_sdist_v150.py \
+            --source-root . --source-commit "$SOURCE_SHA" \
+            --sdist-dir sdist-stage --output sdist-audit
+      - name: Store ONLY short-lived, verified intermediate sdist
+        uses: actions/upload-artifact@v4
+        with:
+          name: unpublished-v1.5.0-part-sdist-${{ needs.source-gate.outputs.source_sha }}
+          path: |
+            sdist-stage/*.tar.gz
+            sdist-audit/sdist-manifest.json
+            sdist-audit/sdist-SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 1
 
   pair-build:
     name: retained core/observer (${{ matrix.os }}, ${{ matrix.python }})
@@ -121,14 +162,54 @@ jobs:
         run: |
           python release_tools/audit_release_pair.py --source-root . --source-commit "$SOURCE_SHA" --core-dir core-wheels --observer-dir observer-wheels --python-abi ${{ matrix.abi }} --platform ${{ matrix.platform }} --output release-audit
         shell: bash
-      - name: Retain verified pair as TEMPORARY Actions artifact; do NOT publish
+      - name: Store ONLY short-lived verified wheel pair intermediate
         uses: actions/upload-artifact@v4
         with:
-          name: unpublished-v1.5.0-${{ matrix.platform }}-${{ matrix.abi }}-${{ needs.source-gate.outputs.source_sha }}
+          name: unpublished-v1.5.0-part-${{ matrix.platform }}-${{ matrix.abi }}-${{ needs.source-gate.outputs.source_sha }}
           path: |
             core-wheels/*.whl
             observer-wheels/*.whl
             release-audit/manifest.json
             release-audit/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 1
+
+  complete-bundle:
+    name: verify all 9 archives before 90-day retention (NO PUBLISH)
+    needs: [source-gate, source-build, pair-build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout exact approved source to re-audit downloaded binaries
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.source-gate.outputs.source_sha }}
+          persist-credentials: false
+      - name: Download ONLY these five successful intermediate artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: unpublished-v1.5.0-part-*
+          path: staged
+          merge-multiple: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Recheck all 4 wheel pairs plus exact sdist bytes and manifests
+        shell: bash
+        env:
+          SOURCE_SHA: ${{ needs.source-gate.outputs.source_sha }}
+        run: |
+          set -euo pipefail
+          python release_tools/verify_retained_bundle.py \
+            --source-root . --source-commit "$SOURCE_SHA" \
+            --staged staged --output complete-audit
+      - name: Retain the COMPLETE 9-file set for at most 90 days
+        uses: actions/upload-artifact@v4
+        with:
+          name: unpublished-v1.5.0-COMPLETE-${{ needs.source-gate.outputs.source_sha }}
+          path: |
+            staged/
+            complete-audit/complete-manifest.json
+            complete-audit/COMPLETE-SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 90
