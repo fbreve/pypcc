@@ -23,7 +23,7 @@ if core_version != "1.4.0" or candidate_version != core_version + ".dev1":
 
 flags = ["/O2"] if os.name == "nt" else ["-O3"]
 extensions = [Extension(
-    MODULE, [str(pyx)], include_dirs=[np.get_include()],
+    MODULE, [MODULE + ".pyx"], include_dirs=[np.get_include()],
     extra_compile_args=flags,
 )]
 setup(

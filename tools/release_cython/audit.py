@@ -17,7 +17,7 @@ EXPECTED_CORE = "1.4.0"
 EXPECTED_VERSION = EXPECTED_CORE + ".dev1"
 SOURCE_BLOB = "021c9a2c34f912e0d8382f05d0e21b9713ffd5fc"
 PATTERN = re.compile(
-    rf"^{NAME}-{re.escape(EXPECTED_VERSION)}-(cp310|cp312)-\\1-(.+)\\.whl$"
+    rf"^{NAME}-{re.escape(EXPECTED_VERSION)}-(cp310|cp312)-\1-(.+)\.whl$"
 )
 
 
