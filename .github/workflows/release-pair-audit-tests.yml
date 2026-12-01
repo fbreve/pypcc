@@ -1,0 +1,27 @@
+name: Audit prospective 1.5.0 release wheel pairs (SYNTHETIC, NO FIT)
+on:
+  pull_request:
+    paths:
+      - 'release_tools/audit_release_pair.py'
+      - 'tests/test_release_pair_audit.py'
+      - '.github/workflows/release-pair-audit-tests.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline-release-pair-audit:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test exact wheel metadata, RECORD and MIT license gates without native fits
+        run: python -m unittest discover -s tests -p test_release_pair_audit.py -v
