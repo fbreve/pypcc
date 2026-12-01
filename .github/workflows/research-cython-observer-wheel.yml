@@ -1,0 +1,45 @@
+name: Research isolated Cython optional wheel (synthetic)
+on:
+  pull_request:
+    paths:
+      - 'experiments/build_live_cython_wheel.py'
+      - 'experiments/build_live_cython.py'
+      - 'tests/test_research_native_wheel.py'
+      - '.github/workflows/research-cython-observer-wheel.yml'
+  workflow_dispatch:
+jobs:
+  native-wheel:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python-version: ['3.10', '3.12']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install unchanged production PCC and optional Numba
+        run: python -m pip install -e ".[numba]"
+      - name: Install research wheel toolchain
+        run: python -m pip install "wheel" "setuptools>=70" "Cython>=3.2,<4"
+      - name: Verify wheel restrictions without building or fitting
+        run: python -m unittest discover -s tests -p test_research_native_wheel.py -v
+      - name: Build isolated wheel from hash-pinned original source
+        run: python -m experiments.build_live_cython_wheel
+      - name: Install only the optional native observer wheel
+        run: |
+          python -c "import glob, subprocess, sys; files=glob.glob('.cache/research_live_cython_wheel/dist/*.whl'); assert len(files)==1, files; subprocess.check_call([sys.executable,'-m','pip','install','--no-deps','--force-reinstall',files[0]])"
+      - name: Require installed isolated module, not production shadowing
+        run: |
+          python -c "from pathlib import Path; import pcc_step, pcc_step_live_research; import experiments; prod=Path(pcc_step.__file__).resolve(); clone=Path(pcc_step_live_research.__file__).resolve(); root=Path.cwd().resolve(); assert clone != prod; assert root not in clone.parents, clone; print('PRODUCTION',prod); print('RESEARCH',clone)"
+      - name: Verify Cython parity and observed facade using installed wheel
+        run: |
+          python -m unittest discover -s tests -p test_live_cython_milestones.py -v
+          python -m unittest discover -s tests -p test_observed_estimator.py -v
+      - name: Check production remains importable after wheel install
+        run: python -c "from pcc import ParticleCompetitionAndCooperation; import pcc_step; assert callable(pcc_step.pcc_propagate); print('PRODUCTION_UNCHANGED_IMPORT_PASS')"
