@@ -1,7 +1,7 @@
 """Build-only native observer wheel. Invoke only after prepare.py in CI.
 
 No file in the production PyPCC distribution is changed or installed by
-building this package. RC1 is an isolated unpublished test candidate.
+building this package. The 1.5.0 build remains UNPUBLISHED until independently approved.
 """
 from pathlib import Path
 from setuptools import Extension, setup
@@ -18,7 +18,7 @@ if not pyx.is_file() or not core.is_file() or not candidate.is_file():
     raise RuntimeError("missing staged source/version; run prepare.py first")
 core_version = core.read_text(encoding="utf-8").strip()
 candidate_version = candidate.read_text(encoding="utf-8").strip()
-if core_version != "1.5.0rc1" or candidate_version != core_version:
+if core_version != "1.5.0" or candidate_version != core_version:
     raise RuntimeError("unsupported release candidate version; re-audit first")
 
 flags = ["/O2"] if os.name == "nt" else ["-O3"]
@@ -29,7 +29,7 @@ extensions = [Extension(
 setup(
     name="pypcc-live-cython",
     version=candidate_version,
-    description="Staged optional Cython PCC propagation observer (NOT PUBLISHED)",
+    description="Optional Cython PCC propagation observer (UNPUBLISHED RELEASE CANDIDATE)",
     python_requires=">=3.10",
     license="MIT",
     packages=[],
