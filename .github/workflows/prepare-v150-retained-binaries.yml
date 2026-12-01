@@ -1,0 +1,218 @@
+name: Prepare pinned 1.5.0 COMPLETE 9-file retention bundle (MANUAL, NO RELEASE)
+on:
+  workflow_dispatch:
+    inputs:
+      source_sha:
+        description: 'Full 40-character SHA of the reviewed 1.5.0 master HEAD'
+        required: true
+        type: string
+      confirmation:
+        description: 'Type RETAIN_UNPUBLISHED_ONLY to allow temporary Actions artifact storage'
+        required: true
+        type: string
+
+# Deliberately NO pull_request, push, tag, publish, PyPI or GitHub Release trigger.
+# No write token or release API. May run only from master AFTER an approved merge.
+# Only the final 9-file bundle is kept for 90 days; intermediate assets expire in 1 day.
+permissions:
+  contents: read
+
+jobs:
+  source-gate:
+    name: Exact master source and manual consent
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      source_sha: ${{ steps.verify.outputs.source_sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Fail closed unless authorized master SHA and temporary retention consent
+        id: verify
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ inputs.source_sha }}
+          CONFIRMATION: ${{ inputs.confirmation }}
+        run: |
+          set -euo pipefail
+          test "${{ github.ref }}" = "refs/heads/master"
+          test "$CONFIRMATION" = "RETAIN_UNPUBLISHED_ONLY"
+          [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          test "$(cat VERSION)" = "1.5.0"
+          python release_tools/verify_v150_final_metadata.py
+          echo "source_sha=$EXPECTED_SHA" >> "$GITHUB_OUTPUT"
+          echo "SOURCE_GATE_PASS $EXPECTED_SHA"
+      - name: State the deliberately limited scope
+        run: |
+          echo 'This only stages compiled archives as expiring GitHub Actions artifacts.'
+          echo 'Artifacts on public repos may be downloadable; they are NOT a private vault.'
+          echo 'This job cannot publish, tag, merge, or create a GitHub Release.'
+
+  source-build:
+    name: staged core sdist for the EXACT approved source
+    needs: source-gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout approved master source SHA
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.source-gate.outputs.source_sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify exact source and version
+        run: python release_tools/verify_v150_final_metadata.py
+      - name: Install packaging frontend with isolated build support
+        run: python -m pip install "build>=1,<2"
+      - name: Build the 1.5.0 core sdist from the same pinned source
+        run: python -m build --sdist --outdir sdist-stage
+      - name: Audit source bytes, metadata, license and SHA-256
+        shell: bash
+        env:
+          SOURCE_SHA: ${{ needs.source-gate.outputs.source_sha }}
+        run: |
+          set -euo pipefail
+          python release_tools/audit_sdist_v150.py \
+            --source-root . --source-commit "$SOURCE_SHA" \
+            --sdist-dir sdist-stage --output sdist-audit
+      - name: Store ONLY short-lived, verified intermediate sdist
+        uses: actions/upload-artifact@v4
+        with:
+          name: unpublished-v1.5.0-part-sdist-${{ needs.source-gate.outputs.source_sha }}
+          path: |
+            sdist-stage/*.tar.gz
+            sdist-audit/sdist-manifest.json
+            sdist-audit/sdist-SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 1
+
+  pair-build:
+    name: retained core/observer (${{ matrix.os }}, ${{ matrix.python }})
+    needs: source-gate
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            python: '3.10'
+            abi: cp310
+            platform: linux
+          - os: ubuntu-latest
+            python: '3.12'
+            abi: cp312
+            platform: linux
+          - os: windows-latest
+            python: '3.10'
+            abi: cp310
+            platform: windows
+          - os: windows-latest
+            python: '3.12'
+            abi: cp312
+            platform: windows
+    steps:
+      - name: Checkout EXACT reviewed master source commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.source-gate.outputs.source_sha }}
+          persist-credentials: false
+      - name: Set up Python 3.12 build host
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install isolated wheel-building tools
+        run: python -m pip install "setuptools>=70" wheel "Cython>=3.2,<4" "numpy>=2,<3" "cibuildwheel==4.3.3"
+      - name: Verify reviewed final-version metadata and source blob
+        run: python release_tools/verify_v150_final_metadata.py
+      - name: Build EXACT CPython and platform core PCC wheel
+        env:
+          CIBW_BUILD: "${{ matrix.abi }}-*"
+          CIBW_ARCHS: auto64
+          CIBW_SKIP: "*-musllinux_*"
+        run: python -m cibuildwheel . --output-dir core-wheels
+      - name: Generate isolated Cython observer from audited source
+        run: python tools/release_cython/prepare.py
+      - name: Build EXACT matching CPython and platform observer wheel
+        env:
+          CIBW_BUILD: "${{ matrix.abi }}-*"
+          CIBW_ARCHS: auto64
+          CIBW_SKIP: "*-musllinux_*"
+        run: python -m cibuildwheel tools/release_cython --output-dir observer-wheels
+      - name: Set up target interpreter for installed parity
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install the ACTUAL two compiled wheels, non-editably
+        run: |
+          python -c "import glob,subprocess,sys; c=glob.glob('core-wheels/*.whl'); o=glob.glob('observer-wheels/*.whl'); assert len(c)==len(o)==1,(c,o); subprocess.run([sys.executable,'-m','pip','install',c[0]],check=True); subprocess.run([sys.executable,'-m','pip','install','--no-deps',o[0]],check=True)"
+      - name: Verify package versions and Cython native module isolation
+        run: |
+          python -I -c "from importlib import metadata; from pcc_observation_support.cython_compat import require_compatible_cython_wheel; import pcc_step,pcc_step_live_research; assert metadata.version('pcc_step')=='1.5.0'; assert metadata.version('pypcc-live-cython')=='1.5.0'; assert pcc_step.__file__!=pcc_step_live_research.__file__; assert require_compatible_cython_wheel(pcc_step_live_research)==('1.5.0','1.5.0')"
+      - name: Test installed native parity on generated synthetic graph ONLY
+        run: python tests/verify_installed_optional_cython_observation.py
+      - name: Audit exact core+observer binary pair, license, RECORD and SHA-256
+        env:
+          SOURCE_SHA: ${{ needs.source-gate.outputs.source_sha }}
+        run: |
+          python release_tools/audit_release_pair.py --source-root . --source-commit "$SOURCE_SHA" --core-dir core-wheels --observer-dir observer-wheels --python-abi ${{ matrix.abi }} --platform ${{ matrix.platform }} --output release-audit
+        shell: bash
+      - name: Store ONLY short-lived verified wheel pair intermediate
+        uses: actions/upload-artifact@v4
+        with:
+          name: unpublished-v1.5.0-part-${{ matrix.platform }}-${{ matrix.abi }}-${{ needs.source-gate.outputs.source_sha }}
+          path: |
+            core-wheels/*.whl
+            observer-wheels/*.whl
+            release-audit/manifest.json
+            release-audit/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 1
+
+  complete-bundle:
+    name: verify all 9 archives before 90-day retention (NO PUBLISH)
+    needs: [source-gate, source-build, pair-build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout exact approved source to re-audit downloaded binaries
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.source-gate.outputs.source_sha }}
+          persist-credentials: false
+      - name: Download ONLY these five successful intermediate artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: unpublished-v1.5.0-part-*
+          path: staged
+          merge-multiple: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Recheck all 4 wheel pairs plus exact sdist bytes and manifests
+        shell: bash
+        env:
+          SOURCE_SHA: ${{ needs.source-gate.outputs.source_sha }}
+        run: |
+          set -euo pipefail
+          python -m release_tools.verify_retained_bundle \
+            --source-root . --source-commit "$SOURCE_SHA" \
+            --staged staged --output complete-audit
+      - name: Independently verify all nine checksums using actual artifact-relative paths
+        shell: bash
+        run: sha256sum -c complete-audit/COMPLETE-SHA256SUMS.txt
+      - name: Retain the COMPLETE 9-file set for at most 90 days
+        uses: actions/upload-artifact@v4
+        with:
+          name: unpublished-v1.5.0-COMPLETE-${{ needs.source-gate.outputs.source_sha }}
+          path: |
+            staged/
+            complete-audit/complete-manifest.json
+            complete-audit/COMPLETE-SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 90

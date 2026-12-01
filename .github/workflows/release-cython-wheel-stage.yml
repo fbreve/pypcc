@@ -1,0 +1,53 @@
+name: Build isolated 1.5.0 final-version candidate wheels (NO PUBLISH)
+on:
+  pull_request:
+    paths:
+      - 'VERSION'
+      - 'pcc_step.pyx'
+      - 'tools/build_live_cython.py'
+      - 'tools/release_cython/**'
+      - '.github/workflows/release-cython-wheel-stage.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  stage-wheel:
+    name: optional native stage (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install staging build tooling only
+        run: python -m pip install "setuptools>=70" "wheel" "Cython>=3.2,<4" "numpy>=2,<3" "cibuildwheel==4.3.3"
+      - name: Verify final-version metadata and frozen native source
+        run: python release_tools/verify_v150_final_metadata.py
+      - name: Validate frozen source blob and prepare isolated observer
+        run: python tools/release_cython/prepare.py
+      - name: Build ABI-specific Linux/Windows wheels
+        env:
+          CIBW_BUILD: "cp310-* cp312-*"
+          CIBW_SKIP: "*-musllinux_*"
+          CIBW_ARCHS: auto64
+          # Inside cibuildwheel the optional module imports pcc_metrics from
+          # the core, which is installed and exercised in the separate integrated
+          # parity workflow. Here test the wheel's isolated installed file only.
+          CIBW_TEST_COMMAND: 'python -c "import importlib.util as u; s=u.find_spec(\"pcc_step_live_research\"); assert s and s.origin and s.origin.endswith((\".so\",\".pyd\"))"'
+        run: python -m cibuildwheel tools/release_cython --output-dir wheelhouse
+      - name: Audit archive membership, platform tags and SHA-256
+        run: python tools/release_cython/audit.py wheelhouse
+      - name: Upload ONLY audited metadata, NOT wheel binaries
+        uses: actions/upload-artifact@v4
+        with:
+          name: final-candidate-cython-manifests-${{ runner.os }}-amd64
+          path: |
+            wheelhouse/SHA256SUMS.txt
+            wheelhouse/artifact-manifest.json
+          if-no-files-found: error
+          retention-days: 7

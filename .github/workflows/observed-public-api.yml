@@ -1,0 +1,35 @@
+name: Candidate installed observed PCC API (synthetic only)
+on:
+  pull_request:
+    paths:
+      - 'pcc_observation.py'
+      - 'pcc_observation_support/**'
+      - 'setup.py'
+      - 'tests/test_public_observation.py'
+      - '.github/workflows/observed-public-api.yml'
+  workflow_dispatch:
+jobs:
+  installed-package:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python-version: ['3.10', '3.12']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Build and install candidate package (non-editable)
+        run: python -m pip install ".[numba]"
+      - name: Check candidate imports OUTSIDE source checkout
+        run: |
+          python -c "import subprocess,sys,tempfile; code='import pcc_observation,pcc_observation_support,pcc; from pcc_observation import fit_predict_observed; from pcc_observation_support.live_milestones import observe_sequential; assert callable(fit_predict_observed) and callable(observe_sequential)'; subprocess.run([sys.executable,'-c',code],cwd=tempfile.gettempdir(),check=True)"
+      - name: Test installed module behavior on generated synthetic graph
+        run: python -m unittest discover -s tests -p test_public_observation.py -v
+      - name: Preserve original regression behavior
+        run: python -m unittest discover -s tests -v

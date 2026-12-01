@@ -1,0 +1,76 @@
+name: Audit prospective 1.5.0 core source archive (NO RELEASE, NO FIT)
+on:
+  pull_request:
+    paths:
+      - 'MANIFEST.in'
+      - 'README.md'
+      - 'VERSION'
+      - 'setup.py'
+      - 'pyproject.toml'
+      - 'pcc_step.pyx'
+      - 'pcc_observation.py'
+      - 'pcc_observation_support/**'
+      - 'release_tools/audit_sdist_v150.py'
+      - 'tests/test_sdist_v150_audit.py'
+      - 'release_tools/verify_retained_bundle.py'
+      - 'tests/test_verify_retained_bundle.py'
+      - '.github/workflows/audit-v150-sdist.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  synthetic-archive-audit:
+    name: synthetic sdist archive checks (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify fail-closed tar metadata, source, license, and traversal gates
+        run: python -m unittest discover -s tests -p test_sdist_v150_audit.py -v
+      - name: Verify complete nine-archive retention gate rejects partial or altered inputs
+        run: python -m unittest discover -s tests -p test_verify_retained_bundle.py -v
+
+  real-sdist-audit:
+    name: build and audit real source tarball (Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Read-only source version and native provenance gate
+        run: python release_tools/verify_v150_final_metadata.py
+      - name: Install Python packaging frontend (build isolation for sources)
+        run: python -m pip install "build>=1,<2"
+      - name: Build EXACT core sdist in isolated build environment
+        run: python -m build --sdist --outdir sdist-stage
+      - name: Audit actual tarball against this source checkout, with SHA-256
+        shell: bash
+        run: |
+          set -euo pipefail
+          SOURCE_SHA="$(git rev-parse HEAD)"
+          python release_tools/audit_sdist_v150.py \
+            --source-root . --source-commit "$SOURCE_SHA" \
+            --sdist-dir sdist-stage --output sdist-audit
+      - name: Upload ONLY audit metadata, never the source tarball
+        uses: actions/upload-artifact@v4
+        with:
+          name: unpublished-core-sdist-audit-${{ github.run_id }}
+          path: |
+            sdist-audit/sdist-manifest.json
+            sdist-audit/sdist-SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 7

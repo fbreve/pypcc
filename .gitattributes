@@ -1,0 +1,2 @@
+# Preserve identical license bytes in Windows and Linux release artifacts.
+/LICENSE text eol=lf
