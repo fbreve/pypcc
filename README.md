@@ -67,7 +67,7 @@ Create an isolated environment with the matching Python interpreter:
 python -m venv .venv
 ```
 
-Activate it with `.venv\\Scripts\\Activate.ps1` in Windows PowerShell or
+Activate it with `.venv\Scripts\Activate.ps1` in Windows PowerShell or
 `source .venv/bin/activate` on Linux. For example, after downloading the
 Windows CPython 3.12 core wheel, run in its directory:
 
