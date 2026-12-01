@@ -12,6 +12,8 @@ on:
       - 'pcc_observation_support/**'
       - 'release_tools/audit_sdist_v150.py'
       - 'tests/test_sdist_v150_audit.py'
+      - 'release_tools/verify_retained_bundle.py'
+      - 'tests/test_verify_retained_bundle.py'
       - '.github/workflows/audit-v150-sdist.yml'
   workflow_dispatch:
 permissions:
@@ -35,6 +37,8 @@ jobs:
           python-version: '3.12'
       - name: Verify fail-closed tar metadata, source, license, and traversal gates
         run: python -m unittest discover -s tests -p test_sdist_v150_audit.py -v
+      - name: Verify complete nine-archive retention gate rejects partial or altered inputs
+        run: python -m unittest discover -s tests -p test_verify_retained_bundle.py -v
 
   real-sdist-audit:
     name: build and audit real source tarball (Linux)
