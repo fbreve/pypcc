@@ -6,6 +6,29 @@ Created on Wed Oct  7 14:41:55 2020
 """
 
 
+01/12/2026 (v1.5.0):
+- Added the opt-in pcc_observation companion API and
+  ObservedParticleCompetitionAndCooperation facade for observing propagation
+  at selected iteration milestones without changing fit_predict.
+- Added immutable snapshots of node and particle state, bounded observation
+  counts and retained snapshot bytes, and metadata for reached milestones.
+  The snapshot budget does not bound transient peak memory.
+- Supports explicit sequential NumPy, Numba and Cython observation;
+  automatic backend selection, silent fallback and synchronous observation
+  are not supported.
+- Published the separate optional pypcc-live-cython distribution, requiring
+  the matching pcc_step 1.5.0 installation for Cython observation.
+- Published core and observer wheels for CPython 3.10/3.12 on Windows AMD64
+  and Linux x86-64, plus a core source distribution and SHA-256 checksums.
+- Expanded CI for observation parity, installed API, native package isolation,
+  and binary/source archive integrity. All 20 PR checks and seven final
+  artifact preparation jobs passed.
+- Preserved the v1.4.0 production propagation kernels, default stopping
+  behavior and existing fit_predict API. Research-only infrastructure and
+  the separate P2-08 scientific campaign are not included in the release.
+- Updated installation and observation documentation.
+
+
 15/11/2026 (v1.4.0):
 - Added optional 'seed' to fit_predict for reproducible runs within each
   NumPy, Numba and Cython backend; results are not guaranteed identical
