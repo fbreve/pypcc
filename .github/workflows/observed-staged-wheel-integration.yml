@@ -37,9 +37,10 @@ jobs:
           ref: 4886e9abff9ea5fa4f9c9c50662543e176dea5a2
           path: stage-source
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - name: Set up Python 3.12 BUILD host (cibuildwheel 4 requires >=3.11)
+        uses: actions/setup-python@v5
         with:
-          python-version: ${{ matrix.python-version }}
+          python-version: '3.12'
       - name: Install staging build tools
         run: python -m pip install "setuptools>=70" wheel "Cython>=3.2,<4" "numpy>=2,<3" "cibuildwheel==4.3.3"
       - name: Prepare source from exact audited Git blob
@@ -50,6 +51,10 @@ jobs:
           CIBW_SKIP: "*-musllinux_*"
           CIBW_ARCHS: auto64
         run: python -m cibuildwheel stage-source/tools/release_cython --output-dir wheelhouse
+      - name: Switch to target interpreter for installation and API parity
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
       - name: Strictly audit the actual built wheel, metadata and SHA-256
         run: |
           python -c "import glob, subprocess, sys; wheels=glob.glob('wheelhouse/*.whl'); assert len(wheels)==1,wheels; subprocess.run([sys.executable,'candidate/release_tools/unified_wheel_audit.py','--wheel',wheels[0],'--source','stage-source/pcc_step.pyx','--core-version-file','candidate/VERSION','--output','unified-audit'],check=True)"
