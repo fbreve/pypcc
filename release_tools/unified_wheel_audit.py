@@ -103,9 +103,9 @@ def check_wheel(wheel, source, core_version_file, source_commit):
         if recorded != set(filenames):
             raise RuntimeError("RECORD does not cover every wheel member")
         return {
-            "schema": "pypcc-observer-staged-wheel-integration/v1",
+            "schema": "pypcc-observer-final-candidate-wheel/v1",
             "release_approved": False,
-            "status": "unpublished_dev_candidate",
+            "status": "unpublished_final_candidate",
             "distribution": DIST_NAME,
             "version": DIST_VERSION,
             "compatible_core": CORE_VERSION,
