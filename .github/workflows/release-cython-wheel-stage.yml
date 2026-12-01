@@ -31,7 +31,10 @@ jobs:
           CIBW_BUILD: "cp310-* cp312-*"
           CIBW_SKIP: "*-musllinux_*"
           CIBW_ARCHS: auto64
-          CIBW_TEST_COMMAND: 'python -c "import pcc_step_live_research as m; assert callable(m.pcc_propagate)"'
+          # The native observer imports pcc_metrics from the *core* PCC package.
+          # Install the exact local core into the per-Python test venv, then
+          # import both installed extensions from cibuildwheel's temp directory.
+          CIBW_TEST_COMMAND: 'python -m pip install --no-deps "{project}" && python -c "import pcc_step, pcc_metrics, pcc_step_live_research as m; assert callable(m.pcc_propagate)"'
         run: python -m cibuildwheel tools/release_cython --output-dir wheelhouse
       - name: Audit archive membership, platform tags and SHA-256
         run: python tools/release_cython/audit.py wheelhouse
