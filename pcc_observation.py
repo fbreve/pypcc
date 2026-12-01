@@ -114,7 +114,7 @@ def _require_exact_backend(model, backend):
             from pcc_step_live_research import pcc_propagate as research
         except ImportError as error:
             raise RuntimeError(
-                "separate Cython research observer must be built explicitly"
+                "a compatible optional Cython observer wheel must be installed explicitly"
             ) from error
         if not callable(research):
             raise RuntimeError("Cython observer is not callable")

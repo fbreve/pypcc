@@ -1,7 +1,8 @@
 """Fail-closed compatibility admission for the optional Cython observer wheel.
 
-This PROTOTYPE policy accepts one reviewed pair of installed distribution
-versions. It is not a cryptographic provenance/ABI attestation. A public
+This PRE-RELEASE policy accepts the single pinned staged wheel candidate
+from PR #305 and exactly the original 1.4.0 core. The old dev0 research
+wheel is intentionally not accepted. Neither variant is a public release. It is not a cryptographic provenance/ABI attestation. A public
 release must replace the prototype wheel with a versioned, audited binary
 distribution and define a compatibility matrix for the released core.
 """
@@ -10,8 +11,8 @@ from importlib.machinery import EXTENSION_SUFFIXES
 from pathlib import Path
 
 CORE_DISTRIBUTION = "pcc_step"
-WHEEL_DISTRIBUTION = "pypcc-live-cython-research"
-SUPPORTED_PROTOTYPE_PAIR = ("1.4.0", "0.0.0.dev0")
+WHEEL_DISTRIBUTION = "pypcc-live-cython"
+SUPPORTED_PROTOTYPE_PAIR = ("1.4.0", "1.4.0.dev1")
 
 
 def require_compatible_cython_wheel(native_module):
@@ -23,7 +24,7 @@ def require_compatible_cython_wheel(native_module):
     except metadata.PackageNotFoundError as error:
         raise RuntimeError(
             "Cython observation requires the separately installed, "
-            "audited optional research wheel"
+            "audited optional staging wheel"
         ) from error
 
     if (core_version, observer_version) != SUPPORTED_PROTOTYPE_PAIR:

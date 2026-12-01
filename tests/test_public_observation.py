@@ -198,7 +198,7 @@ class ObservedEstimatorTests(unittest.TestCase):
         _, observed, labels = model_pair("cython")
         old_keys = set(observed.estimator.__dict__)
         with patch.dict(sys.modules, {"pcc_step_live_research": None}):
-            with self.assertRaisesRegex(RuntimeError, "built explicitly"):
+            with self.assertRaisesRegex(RuntimeError, "installed explicitly"):
                 observed.fit_predict_observed(
                     labels, seed=71, max_iter=31, early_stop=False,
                     milestones=(0, 1, 10),
@@ -217,8 +217,23 @@ class ObservedEstimatorTests(unittest.TestCase):
         # The test needs both version and distribution stubs: otherwise an
         # absent optional wheel correctly fails at the earlier missing-wheel
         # admission check, before the intended version mismatch assertion.
-        with patch.object(metadata, "version", side_effect=["9.9.9", "0.0.0.dev0"]), \
+        with patch.object(metadata, "version", side_effect=["9.9.9", "1.4.0.dev1"]), \
              patch.object(metadata, "distribution", return_value=object()):
+            with self.assertRaisesRegex(RuntimeError, "unsupported.*version pair"):
+                require_compatible_cython_wheel(native)
+
+    def test_old_research_distribution_version_is_rejected(self):
+        from pcc_observation_support.cython_compat import (
+            require_compatible_cython_wheel,
+        )
+        from types import SimpleNamespace
+        from importlib import metadata
+
+        native = SimpleNamespace(__file__="pcc_step_live_research.fake.so")
+        with patch.object(
+            metadata, "version",
+            side_effect=["1.4.0", "0.0.0.dev0"],
+        ), patch.object(metadata, "distribution", return_value=object()):
             with self.assertRaisesRegex(RuntimeError, "unsupported.*version pair"):
                 require_compatible_cython_wheel(native)
 
@@ -236,7 +251,7 @@ class ObservedEstimatorTests(unittest.TestCase):
                 return Path("/expected/package") / str(item)
 
         native = SimpleNamespace(__file__="/unexpected/package/pcc_step_live_research.cpython-312-x86_64-linux-gnu.so")
-        with patch.object(metadata, "version", side_effect=["1.4.0", "0.0.0.dev0"]), \
+        with patch.object(metadata, "version", side_effect=["1.4.0", "1.4.0.dev1"]), \
              patch.object(metadata, "distribution", return_value=FakeDist()):
             with self.assertRaisesRegex(RuntimeError, "not the extension owned"):
                 require_compatible_cython_wheel(native)
