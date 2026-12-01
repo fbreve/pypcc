@@ -9,6 +9,8 @@ on:
       - 'experiments/build_live_cython.py'
       - 'tests/test_unified_live_milestones.py'
       - 'tests/test_unified_live_integration.py'
+      - 'tests/test_observed_estimator.py'
+      - 'experiments/observed_estimator.py'
       - 'tests/test_live_numpy_milestones.py'
       - 'tests/test_live_numba_milestones.py'
       - 'tests/test_live_cython_milestones.py'
@@ -42,6 +44,7 @@ jobs:
         run: |
           python -m unittest discover -s tests -p test_unified_live_milestones.py -v
           python -m unittest discover -s tests -p test_unified_live_integration.py -v
+          python -m unittest discover -s tests -p test_observed_estimator.py -v
           python -m unittest discover -s tests -p test_live_numpy_milestones.py -v
           python -m unittest discover -s tests -p test_live_numba_milestones.py -v
           python -m unittest discover -s tests -p test_live_cython_milestones.py -v

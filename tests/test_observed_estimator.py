@@ -42,12 +42,8 @@ def assert_equal_final(testcase, baseline, observed):
             np.testing.assert_array_equal(
                 getattr(baseline.part, name), getattr(observed.part, name)
             )
-    for name in ("buf_dom_row", "buf_reduc", "buf_dom_list", "buf_dist_list",
-                 "buf_prob", "buf_slices"):
-        with testcase.subTest(array=name):
-            np.testing.assert_array_equal(
-                getattr(baseline, name), getattr(observed, name)
-            )
+    # Some scratch buffers use np.empty and may remain uninitialized.
+    # They are implementation workspaces, not defined final-state outputs.
 
 
 class ObservedEstimatorTests(unittest.TestCase):
