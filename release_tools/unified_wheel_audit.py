@@ -29,10 +29,12 @@ def blob_sha(data):
     return hashlib.sha1(header + canonical).hexdigest()
 
 
-def check_wheel(wheel, source, core_version_file, source_commit):
+def check_wheel(wheel, source, core_version_file, source_commit, candidate_head_sha):
     wheel = Path(wheel)
     if not re.fullmatch(r'[a-f0-9]{40}', source_commit):
         raise RuntimeError('invalid source commit SHA-1')
+    if not re.fullmatch(r'[a-f0-9]{40}', candidate_head_sha):
+        raise RuntimeError('invalid candidate head SHA-1')
     if Path(core_version_file).read_text(encoding="utf-8").strip() != CORE_VERSION:
         raise RuntimeError("unreviewed core version; refusing staged wheel")
     if blob_sha(Path(source).read_bytes()) != ORIGINAL_SOURCE_BLOB:
@@ -110,6 +112,7 @@ def check_wheel(wheel, source, core_version_file, source_commit):
             "version": DIST_VERSION,
             "compatible_core": CORE_VERSION,
             "candidate_source_commit": source_commit,
+            "reviewed_pr_head_sha": candidate_head_sha,
             "source_blob": ORIGINAL_SOURCE_BLOB,
             "wheel_filename": wheel.name,
             "wheel_sha256": hashlib.sha256(wheel.read_bytes()).hexdigest(),
@@ -131,9 +134,10 @@ def main():
     p.add_argument("--source", required=True)
     p.add_argument("--core-version-file", required=True)
     p.add_argument("--source-commit", required=True)
+    p.add_argument("--candidate-head-sha", required=True)
     p.add_argument("--output", required=True)
     args = p.parse_args()
-    m = check_wheel(args.wheel, args.source, args.core_version_file, args.source_commit)
+    m = check_wheel(args.wheel, args.source, args.core_version_file, args.source_commit, args.candidate_head_sha)
     output = Path(args.output)
     output.mkdir(parents=True, exist_ok=True)
     (output / "manifest.json").write_text(
