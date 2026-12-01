@@ -1,0 +1,89 @@
+name: Research manylinux observer wheel (no publication)
+on:
+  pull_request:
+    paths:
+      - 'release_tools/build_manylinux_prototype.sh'
+      - 'release_tools/observer_wheel_preflight.py'
+      - '.github/workflows/research-observer-manylinux.yml'
+      - 'docs/observer-manylinux-preflight.md'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  manylinux-x86_64:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ['3.10', '3.12']
+        include:
+          - python-version: '3.10'
+            python-abi: cp310-cp310
+          - python-version: '3.12'
+            python-abi: cp312-cp312
+    steps:
+      - name: Checkout candidate + stacked release preflight
+        uses: actions/checkout@v4
+        with:
+          path: candidate
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Checkout exact audited native source
+        uses: actions/checkout@v4
+        with:
+          repository: fbreve/pypcc
+          ref: b47d4491e349235f7686dabaa9e235133cd42a30
+          path: native-research
+          persist-credentials: false
+      - name: Build and repair in frozen manylinux 2.28 image
+        shell: bash
+        env:
+          PY_ABI: ${{ matrix.python-abi }}
+          IMAGE: quay.io/pypa/manylinux_2_28_x86_64:2026.05.07-2
+        run: |
+          set -euo pipefail
+          docker run --rm \
+            --env PY_ABI="$PY_ABI" \
+            --volume "$GITHUB_WORKSPACE:/work" \
+            --workdir /work \
+            "$IMAGE" bash /work/candidate/release_tools/build_manylinux_prototype.sh
+          docker image inspect "$IMAGE" --format '{{json .RepoDigests}}' > preflight-meta/image-digests.json
+          ls -lah manylinux-local-wheels
+      - name: Audit repaired wheel member hashes, versions and tag
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          wheels=(manylinux-local-wheels/*.whl)
+          test "${#wheels[@]}" -eq 1
+          python candidate/release_tools/observer_wheel_preflight.py \
+            --wheel "${wheels[0]}" \
+            --source native-research/pcc_step.pyx \
+            --core-version-file candidate/VERSION \
+            --expected-platform-tag manylinux_2_28_x86_64 \
+            --require-portable-linux \
+            --out-dir preflight-output
+      - name: Fresh installation smoke outside both source checkouts
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          wheels=(manylinux-local-wheels/*.whl)
+          test "${#wheels[@]}" -eq 1
+          python -m venv /tmp/pcc-manylinux-observer-smoke
+          /tmp/pcc-manylinux-observer-smoke/bin/python -m pip install --disable-pip-version-check "./candidate[numba]"
+          /tmp/pcc-manylinux-observer-smoke/bin/python -m pip install --no-deps "${wheels[0]}"
+          /tmp/pcc-manylinux-observer-smoke/bin/python candidate/tests/verify_installed_optional_cython_observation.py
+          /tmp/pcc-manylinux-observer-smoke/bin/python -c "from importlib.metadata import version; import pcc_step,pcc_step_live_research; print('MANYLINUX_INSTALLED_E2E_PASS',version('pcc_step'),version('pypcc-live-cython-research'),pcc_step_live_research.__file__)"
+      - name: Preserve audit metadata only (NEVER wheel binaries)
+        uses: actions/upload-artifact@v4
+        with:
+          name: observer-manylinux-preflight-py${{ matrix.python-version }}
+          path: |
+            preflight-output/manifest.json
+            preflight-output/SHA256SUMS
+            preflight-meta/
+          if-no-files-found: error
+          retention-days: 7

@@ -33,7 +33,7 @@ def git_blob_sha(data):
     ).hexdigest()
 
 
-def inspect_wheel(path, source_path, version_path):
+def inspect_wheel(path, source_path, version_path, *, expected_platform_tag=None, require_portable_linux=False):
     """Validate wheel contents, RECORD integrity, tag and source-core pin."""
     path, source_path, version_path = map(
         Path, (path, source_path, version_path)
@@ -77,6 +77,10 @@ def inspect_wheel(path, source_path, version_path):
         tags = wheel_data.get_all("Tag", [])
         py_tag = f"cp{sys.version_info.major}{sys.version_info.minor}"
         current_platform = sysconfig.get_platform().replace("-", "_").replace(".", "_")
+        if expected_platform_tag is not None:
+            if sys.platform != "linux" or expected_platform_tag != "manylinux_2_28_x86_64":
+                raise RuntimeError("unsupported explicit manylinux platform policy")
+            current_platform = expected_platform_tag
         if not tags or not any(
             tag.startswith(py_tag + "-") and
             tag.endswith("-" + current_platform)
@@ -122,6 +126,8 @@ def inspect_wheel(path, source_path, version_path):
         is_manylinux = any("manylinux" in tag for tag in tags)
         is_windows = sys.platform == "win32"
         release_portable = is_windows or is_manylinux
+        if require_portable_linux and (sys.platform != "linux" or not is_manylinux):
+            raise RuntimeError("portable manylinux tag missing; not admissible")
         return {
             "schema": "pypcc-optional-cython-wheel-preflight/v1",
             "status": "research_artifact_only",
@@ -155,9 +161,13 @@ def main():
     p.add_argument("--source", required=True)
     p.add_argument("--core-version-file", required=True)
     p.add_argument("--out-dir", required=True)
+    p.add_argument("--expected-platform-tag", default=None)
+    p.add_argument("--require-portable-linux", action="store_true")
     args = p.parse_args()
     report = inspect_wheel(
-        args.wheel, args.source, args.core_version_file
+        args.wheel, args.source, args.core_version_file,
+        expected_platform_tag=args.expected_platform_tag,
+        require_portable_linux=args.require_portable_linux,
     )
     out = Path(args.out_dir)
     out.mkdir(parents=True, exist_ok=True)
