@@ -16,7 +16,7 @@ from tools.build_live_cython import (  # noqa: E402
     ORIGINAL, EXPECTED_GIT_BLOB, generate, source_blob_sha,
 )
 
-REVIEWED_CORE = "1.5.0rc1"
+REVIEWED_CORE = "1.5.0"
 CANDIDATE_SUFFIX = ""
 MODULE = "pcc_step_live_research"
 
