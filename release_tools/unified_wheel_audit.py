@@ -67,7 +67,7 @@ def check_wheel(wheel, source, core_version_file):
         if not tags or not all(tag.startswith(py + "-" + py + "-") for tag in tags):
             raise RuntimeError("wrong CPython ABI tags")
         if sys.platform == "linux":
-            if not any(re.search(r"manylinux(_2_\\d+|2014)", tag) and tag.endswith("_x86_64") for tag in tags):
+            if not any(re.search(r"manylinux(?:_2_[0-9]+|2014)", tag) and tag.endswith("_x86_64") for tag in tags):
                 raise RuntimeError("Linux wheel must have a verified manylinux x86_64 tag")
             if any(tag.endswith("linux_x86_64") and "manylinux" not in tag for tag in tags):
                 raise RuntimeError("raw linux_x86_64 tag not allowed")
