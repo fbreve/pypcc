@@ -1,0 +1,50 @@
+name: Research unified observation full-fit CPU (synthetic)
+on:
+  pull_request:
+    paths:
+      - 'experiments/bench_unified_live_fullfit.py'
+      - 'tests/test_unified_cpu_benchmark_contract.py'
+      - '.github/workflows/research-unified-fullfit-cpu.yml'
+  workflow_dispatch:
+jobs:
+  paired-cpu:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python-version: ['3.12']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install native original backends and optional Numba
+        run: python -m pip install -e ".[numba]"
+      - name: Install isolated Cython research compiler
+        run: python -m pip install "setuptools>=70" "Cython>=3.2,<4"
+      - name: Build source-pinned isolated Cython observer
+        run: python -m experiments.build_live_cython
+      - name: Validate configuration and synthetic fixture (zero fits)
+        run: python -m unittest discover -s tests -p test_unified_cpu_benchmark_contract.py -v
+      - name: Measure NumPy full-fit CPU (synthetic)
+        run: python -m experiments.bench_unified_live_fullfit --backend numpy --iterations 1200 --repeats 3 --fits 2 --output benchmark-results/numpy.json
+      - name: Measure Numba full-fit CPU (synthetic)
+        run: python -m experiments.bench_unified_live_fullfit --backend numba --iterations 5000 --repeats 3 --fits 150 --output benchmark-results/numba.json
+      - name: Measure Cython non-stopping full-fit CPU (synthetic)
+        run: python -m experiments.bench_unified_live_fullfit --backend cython --mode no-stop --iterations 5000 --repeats 3 --fits 150 --output benchmark-results/cython-no-stop.json
+      - name: Measure Cython cached full-fit CPU (synthetic)
+        run: python -m experiments.bench_unified_live_fullfit --backend cython --mode early-cached --iterations 5000 --repeats 3 --fits 150 --output benchmark-results/cython-early-cached.json
+      - name: Measure Cython legacy full-fit CPU (synthetic)
+        run: python -m experiments.bench_unified_live_fullfit --backend cython --mode early-legacy --iterations 5000 --repeats 3 --fits 150 --output benchmark-results/cython-early-legacy.json
+      - name: Upload only aggregate synthetic CPU observations
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unified-observer-cpu-${{ runner.os }}-py${{ matrix.python-version }}
+          path: benchmark-results/*.json
+          if-no-files-found: warn
+          retention-days: 7
